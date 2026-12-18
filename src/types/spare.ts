@@ -1,0 +1,138 @@
+export type IndustrialZone = 'Hingna MIDC' | 'MIHAN SEZ' | 'Butibori MIDC';
+
+export type NodeType = 'Factory Store' | 'Local Dealer' | 'Repair Shop';
+
+export type DataSourceType =
+  | 'live_verified'
+  | 'spreadsheet_import'
+  | 'paper_ocr'
+  | 'whatsapp_note';
+
+export type PartCategory =
+  | 'Bearing'
+  | 'Sensor'
+  | 'Belt & Pulley'
+  | 'Valve & Pneumatic'
+  | 'Motor & Drive'
+  | 'Electrical & Switchgear'
+  | 'Other';
+
+export interface IndustrialNode {
+  id: string;
+  name: string;
+  type: NodeType;
+  zone: IndustrialZone;
+  plot: string;
+  /** Approximate distance from buyer's plant (Hingna MIDC Sector J) in km */
+  distanceKm: number;
+  /** Estimated courier/runner travel time in minutes */
+  etaMinutes: number;
+  phone: string;
+  contactPerson: string;
+  responseRatePct: number;
+  avgConfirmMins: number;
+  /** Coordinates on the cluster SVG map (0-1000 x 0-560) */
+  mapX: number;
+  mapY: number;
+  verifiedSince: string;
+}
+
+export interface SparePartListing {
+  id: string;
+  nodeId: string;
+  /** Original messy string as typed in spreadsheet, paper log, or WhatsApp */
+  rawLabel: string;
+  /** Cleaned / standardized display name */
+  partName: string;
+  /** Normalized canonical SKU if detected */
+  normalizedSku: string;
+  /** Raw SKU string from source */
+  rawSku?: string;
+  brand?: string;
+  category: PartCategory;
+  quantity: number;
+  isQtyApproximate?: boolean;
+  unit: string;
+  condition: 'New Sealed' | 'Surplus Unused' | 'Tested Working' | 'Unverified';
+  binLocation?: string;
+  priceInr?: number;
+  dataSource: DataSourceType;
+  lastUpdatedLabel: string;
+  /** Hours since last confirmed */
+  hoursSinceConfirmed: number;
+  notes?: string;
+}
+
+export interface MatchResult {
+  listing: SparePartListing;
+  node: IndustrialNode;
+  confidence: number; // 0 - 100
+  matchType: 'exact_sku' | 'normalized_sku' | 'alias_unit' | 'fuzzy_text';
+  matchReasons: string[];
+  trustScore: number; // 0 - 100
+  compositeScore: number;
+}
+
+export type PingStatus =
+  | 'pending_reply'
+  | 'confirmed_held'
+  | 'out_of_stock';
+
+export interface StockPing {
+  id: string;
+  listingId: string;
+  partName: string;
+  sku: string;
+  nodeName: string;
+  nodePhone: string;
+  requestedQty: number;
+  status: PingStatus;
+  createdAt: string;
+  replyNote?: string;
+  holdExpiresInMins?: number;
+}
+
+export type DispatchStatus =
+  | 'requested'
+  | 'confirmed_on_shelf'
+  | 'runner_dispatched'
+  | 'delivered_line_restarted';
+
+export type DeliveryMode =
+  | 'Factory Runner (Own Bike)'
+  | 'Hyperlocal Porter Van'
+  | 'Dealer Express';
+
+export interface DispatchOrder {
+  id: string;
+  listingId: string;
+  partName: string;
+  sku: string;
+  fromNodeName: string;
+  fromPlot: string;
+  distanceKm: number;
+  etaMinutes: number;
+  quantity: number;
+  deliveryMode: DeliveryMode;
+  gatePassOtp: string;
+  status: DispatchStatus;
+  createdAt: string;
+  estimatedDowntimeCostPerHrInr: number;
+  hoursSaved: number;
+}
+
+export interface ParsedIngestionItem {
+  id: string;
+  rawLine: string;
+  partName: string;
+  rawSku: string;
+  normalizedSku: string;
+  category: PartCategory;
+  quantity: number;
+  isQtyApproximate: boolean;
+  binLocation: string;
+  condition: SparePartListing['condition'];
+  parseConfidence: number;
+  warnings: string[];
+  selected: boolean;
+}
