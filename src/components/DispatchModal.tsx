@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Clock, MapPin, ShieldCheck, Truck, X } from 'lucide-react';
+import { TRANSLATIONS, translateNodeType, type Language } from '../i18n/translations';
 import type { DeliveryMode, MatchResult } from '../types/spare';
 
 interface DispatchModalProps {
+  lang: Language;
   match: MatchResult | null;
   onClose: () => void;
   onConfirmDispatch: (payload: {
@@ -13,37 +15,19 @@ interface DispatchModalProps {
   }) => void;
 }
 
-const DELIVERY_MODES: Array<{
-  mode: DeliveryMode;
-  label: string;
-  etaOffset: number;
-  desc: string;
-}> = [
-  {
-    mode: 'Factory Runner (Own Bike)',
-    label: 'Send my own rider (Fastest)',
-    etaOffset: 0,
-    desc: 'Your staff picks it up right away using a 4-digit pickup code.',
-  },
-  {
-    mode: 'Hyperlocal Porter Van',
-    label: 'Book a local delivery bike / van',
-    etaOffset: 6,
-    desc: 'We call a nearby delivery rider to pick it up and bring it to your gate.',
-  },
-  {
-    mode: 'Dealer Express',
-    label: 'Ask the shop to deliver it',
-    etaOffset: 4,
-    desc: 'The shop sends their own delivery person to your factory.',
-  },
+const DELIVERY_MODES: Array<{ mode: DeliveryMode; etaOffset: number }> = [
+  { mode: 'Factory Runner (Own Bike)', etaOffset: 0 },
+  { mode: 'Hyperlocal Porter Van', etaOffset: 6 },
+  { mode: 'Dealer Express', etaOffset: 4 },
 ];
 
 export const DispatchModal: React.FC<DispatchModalProps> = ({
+  lang,
   match,
   onClose,
   onConfirmDispatch,
 }) => {
+  const t = TRANSLATIONS[lang].modal;
   const [quantity, setQuantity] = useState(1);
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>(
     'Factory Runner (Own Bike)'
@@ -62,9 +46,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4">
           <div className="flex items-center gap-2">
             <Truck className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Arrange Quick Pickup
-            </h2>
+            <h2 className="text-base font-bold text-slate-900">{t.title}</h2>
           </div>
           <button
             type="button"
@@ -79,11 +61,11 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-indigo-700">
-                {match.node.type}
+                {translateNodeType(lang, match.node.type)}
               </span>
               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                 <Clock className="h-3.5 w-3.5" />
-                Ready in ~{totalEta} mins
+                {t.readyIn(totalEta)}
               </span>
             </div>
             <div className="mt-1 text-base font-bold text-slate-900">
@@ -98,7 +80,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                How many do you need? (max {match.listing.quantity})
+                {t.qtyLabel(match.listing.quantity)}
               </label>
               <input
                 type="number"
@@ -116,7 +98,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Stopped machine loss per hr (₹)
+                {t.lossLabel}
               </label>
               <input
                 type="number"
@@ -131,44 +113,48 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-2">
-              Who will collect it?
+              {t.whoCollects}
             </label>
             <div className="space-y-2">
-              {DELIVERY_MODES.map((opt) => (
-                <label
-                  key={opt.mode}
-                  className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition ${
-                    deliveryMode === opt.mode
-                      ? 'border-indigo-500 bg-indigo-50/70'
-                      : 'border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="deliveryMode"
-                    checked={deliveryMode === opt.mode}
-                    onChange={() => setDeliveryMode(opt.mode)}
-                    className="mt-0.5"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-slate-900">{opt.label}</span>
-                      <span className="text-xs font-bold text-emerald-700">
-                        {match.node.etaMinutes + opt.etaOffset} mins
-                      </span>
+              {DELIVERY_MODES.map((opt) => {
+                const modeInfo = t.modes[opt.mode];
+                return (
+                  <label
+                    key={opt.mode}
+                    className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition ${
+                      deliveryMode === opt.mode
+                        ? 'border-indigo-500 bg-indigo-50/70'
+                        : 'border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="deliveryMode"
+                      checked={deliveryMode === opt.mode}
+                      onChange={() => setDeliveryMode(opt.mode)}
+                      className="mt-0.5"
+                    />
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-slate-900">
+                          {modeInfo.label}
+                        </span>
+                        <span className="text-xs font-bold text-emerald-700">
+                          {match.node.etaMinutes + opt.etaOffset} {t.minsUnit}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-0.5">{modeInfo.desc}</p>
                     </div>
-                    <p className="text-xs text-slate-600 mt-0.5">{opt.desc}</p>
-                  </div>
-                </label>
-              ))}
+                  </label>
+                );
+              })}
             </div>
           </div>
 
           <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900">
             <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
             <span>
-              You&apos;ll get a 4-digit <strong>Pickup Code</strong> to show at the gate or
-              counter — no long paperwork needed.
+              {t.otpHelperPrefix} <strong>{t.otpHelperBold}</strong> {t.otpHelperSuffix}
             </span>
           </div>
 
@@ -178,7 +164,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
               onClick={onClose}
               className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
-              Cancel
+              {t.cancel}
             </button>
             <button
               type="button"
@@ -193,7 +179,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
             >
               <Truck className="h-4 w-4" />
-              Confirm Pickup
+              {t.confirm}
             </button>
           </div>
         </div>

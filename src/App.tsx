@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   IndianRupee,
+  Languages,
   Map as MapIcon,
   PlusCircle,
   RotateCcw,
@@ -21,6 +22,7 @@ import {
   SEED_NODES,
   SEED_PINGS,
 } from './data/seedData';
+import { TRANSLATIONS, type Language } from './i18n/translations';
 import type {
   DeliveryMode,
   DispatchOrder,
@@ -33,12 +35,24 @@ import type {
 
 type TabKey = 'finder' | 'ingest' | 'dispatch' | 'growth';
 
-const STORAGE_KEY = 'sparepulse_state_v2';
+const STORAGE_KEY = 'sparepulse_state_v3';
+const LANG_STORAGE_KEY = 'sparepulse_lang_v1';
 
 interface PersistedState {
+  nodes: IndustrialNode[];
   listings: SparePartListing[];
   pings: StockPing[];
   dispatches: DispatchOrder[];
+}
+
+function loadInitialLang(): Language {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'mr' || saved === 'en') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'en';
 }
 
 function loadInitialState(): PersistedState {
@@ -47,11 +61,13 @@ function loadInitialState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       if (
+        Array.isArray(parsed.nodes) &&
         Array.isArray(parsed.listings) &&
         Array.isArray(parsed.pings) &&
         Array.isArray(parsed.dispatches)
       ) {
         return {
+          nodes: parsed.nodes,
           listings: parsed.listings,
           pings: parsed.pings,
           dispatches: parsed.dispatches,
@@ -62,6 +78,7 @@ function loadInitialState(): PersistedState {
     // Fall back to seed data
   }
   return {
+    nodes: SEED_NODES,
     listings: SEED_LISTINGS,
     pings: SEED_PINGS,
     dispatches: SEED_DISPATCHES,
@@ -77,22 +94,35 @@ const DISPATCH_SEQUENCE: DispatchStatus[] = [
 
 export function App() {
   const initial = useMemo(() => loadInitialState(), []);
+  const [lang, setLang] = useState<Language>(() => loadInitialLang());
   const [activeTab, setActiveTab] = useState<TabKey>('finder');
-  const [nodes] = useState<IndustrialNode[]>(SEED_NODES);
+  const [nodes, setNodes] = useState<IndustrialNode[]>(initial.nodes);
+  const [focusedNodeId, setFocusedNodeId] = useState<string | undefined>(undefined);
   const [listings, setListings] = useState<SparePartListing[]>(initial.listings);
   const [pings, setPings] = useState<StockPing[]>(initial.pings);
   const [dispatches, setDispatches] = useState<DispatchOrder[]>(initial.dispatches);
   const [dispatchTarget, setDispatchTarget] = useState<MatchResult | null>(null);
   const [toast, setToast] = useState<{ title: string; subtitle: string } | null>(null);
 
+  const t = TRANSLATIONS[lang];
+
   useEffect(() => {
     try {
-      const payload: PersistedState = { listings, pings, dispatches };
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+      document.documentElement.lang = lang;
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    try {
+      const payload: PersistedState = { nodes, listings, pings, dispatches };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [listings, pings, dispatches]);
+  }, [nodes, listings, pings, dispatches]);
 
   useEffect(() => {
     if (!toast) return;
@@ -134,12 +164,12 @@ export function App() {
       nodePhone: result.node.phone,
       requestedQty: 1,
       status: 'pending_reply',
-      createdAt: 'Just now',
+      createdAt: lang === 'mr' ? 'आत्ताच' : 'Just now',
     };
     setPings((prev) => [newPing, ...prev]);
     setToast({
-      title: `Message sent to ${result.node.name}`,
-      subtitle: `${result.node.contactPerson} usually replies in ~${result.node.avgConfirmMins} mins.`,
+      title: t.toasts.pingSentTitle(result.node.name),
+      subtitle: t.toasts.pingSentSub(result.node.contactPerson, result.node.avgConfirmMins),
     });
   };
 
@@ -174,7 +204,7 @@ export function App() {
       deliveryMode,
       gatePassOtp: otp,
       status: 'confirmed_on_shelf',
-      createdAt: 'Just now',
+      createdAt: lang === 'mr' ? 'आत्ताच' : 'Just now',
       estimatedDowntimeCostPerHrInr: downtimeCostPerHr,
       hoursSaved: 16,
     };
@@ -183,8 +213,8 @@ export function App() {
     setDispatchTarget(null);
     setActiveTab('dispatch');
     setToast({
-      title: `Pickup confirmed · Code ${otp}`,
-      subtitle: `Ready in ~${newOrder.etaMinutes} mins from ${match.node.name}.`,
+      title: t.toasts.dispatchTitle(otp),
+      subtitle: t.toasts.dispatchSub(newOrder.etaMinutes, match.node.name),
     });
   };
 
@@ -213,12 +243,17 @@ export function App() {
               status: 'confirmed_held',
               holdExpiresInMins: 45,
               replyNote:
-                'Checked on shelf — keeping it aside at the counter for 45 mins.',
+                lang === 'mr'
+                  ? 'शेल्फवर तपासले — ४५ मिनिटांसाठी काउंटरवर बाजूला ठेवले आहे.'
+                  : 'Checked on shelf — keeping it aside at the counter for 45 mins.',
             }
           : {
               ...p,
               status: 'out_of_stock',
-              replyNote: 'Sorry, just finished — marked out of stock.',
+              replyNote:
+                lang === 'mr'
+                  ? 'माफ करा, आत्ताच संपले — स्टॉक नाही म्हणून नोंदवले.'
+                  : 'Sorry, just finished — marked out of stock.',
             };
       })
     );
@@ -232,13 +267,13 @@ export function App() {
                 ...l,
                 dataSource: 'live_verified',
                 isQtyApproximate: false,
-                lastUpdatedLabel: 'Checked just now',
+                lastUpdatedLabel: lang === 'mr' ? 'आत्ताच तपासलेले' : 'Checked just now',
                 hoursSinceConfirmed: 0,
               }
             : {
                 ...l,
                 quantity: 0,
-                lastUpdatedLabel: 'Out of stock',
+                lastUpdatedLabel: lang === 'mr' ? 'स्टॉक संपला' : 'Out of stock',
                 hoursSinceConfirmed: 0,
               };
         })
@@ -246,22 +281,31 @@ export function App() {
     }
   };
 
-  const handlePublishListings = (newListings: SparePartListing[]) => {
+  const handlePublishListings = (
+    newListings: SparePartListing[],
+    newNode?: IndustrialNode
+  ) => {
+    if (newNode) {
+      setNodes((prev) => [...prev, newNode]);
+      setFocusedNodeId(newNode.id);
+    }
     setListings((prev) => [...newListings, ...prev]);
     setToast({
-      title: `Added ${newListings.length} parts to directory`,
-      subtitle: 'Anyone nearby can now find them under Find a Part.',
+      title: t.toasts.publishedTitle(newListings.length, newNode?.name),
+      subtitle: t.toasts.publishedSub,
     });
   };
 
   const handleResetDemo = () => {
     localStorage.removeItem(STORAGE_KEY);
+    setNodes(SEED_NODES);
+    setFocusedNodeId(undefined);
     setListings(SEED_LISTINGS);
     setPings(SEED_PINGS);
     setDispatches(SEED_DISPATCHES);
     setToast({
-      title: 'Demo reset',
-      subtitle: 'Restored sample Hingna MIDC, MIHAN & Butibori parts.',
+      title: t.toasts.resetTitle,
+      subtitle: t.toasts.resetSub,
     });
   };
 
@@ -273,23 +317,23 @@ export function App() {
   }> = [
     {
       key: 'finder',
-      label: 'Find a Part',
+      label: t.nav.finder,
       icon: <Search className="h-4 w-4" />,
     },
     {
       key: 'ingest',
-      label: 'Share Idle Stock',
+      label: t.nav.ingest,
       icon: <PlusCircle className="h-4 w-4" />,
     },
     {
       key: 'dispatch',
-      label: 'Orders & Replies',
+      label: t.nav.dispatch,
       icon: <Truck className="h-4 w-4" />,
       badge: pendingPingsCount + activeDispatchCount,
     },
     {
       key: 'growth',
-      label: 'Area Map & Plan',
+      label: t.nav.growth,
       icon: <MapIcon className="h-4 w-4" />,
     },
   ];
@@ -306,30 +350,62 @@ export function App() {
               </div>
               <div>
                 <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
-                  SparePulse
+                  {t.appName}
                 </h1>
-                <p className="text-xs text-slate-500">
-                  Find nearby factory spare parts in minutes · MIDC & MIHAN
-                </p>
+                <p className="text-xs text-slate-500">{t.appTagline}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="hidden md:flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs">
                 <IndianRupee className="h-3.5 w-3.5 text-emerald-700" />
-                <span className="text-emerald-800">Downtime saved:</span>
+                <span className="text-emerald-800">{t.downtimeSaved}</span>
                 <strong className="text-emerald-900">
                   ₹{(totalDowntimeSavedInr / 100000).toFixed(2)}L
                 </strong>
               </div>
+
+              {/* Language Switcher: English / मराठी */}
+              <div
+                className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+                role="group"
+                aria-label="Language selector"
+              >
+                <span className="px-2 text-slate-500 hidden sm:inline-flex items-center">
+                  <Languages className="h-3.5 w-3.5" />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLang('en')}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                    lang === 'en'
+                      ? 'bg-white text-indigo-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang('mr')}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                    lang === 'mr'
+                      ? 'bg-white text-indigo-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  मराठी
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={handleResetDemo}
-                title="Reset demo data"
+                title={t.reset}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Reset
+                {t.reset}
               </button>
             </div>
           </div>
@@ -373,6 +449,7 @@ export function App() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-6">
         {activeTab === 'finder' && (
           <EmergencyFinder
+            lang={lang}
             listings={listings.filter((l) => l.quantity > 0)}
             nodes={nodes}
             onPingListing={handlePingListing}
@@ -383,13 +460,19 @@ export function App() {
 
         {activeTab === 'ingest' && (
           <IngestionStudio
+            lang={lang}
             nodes={nodes}
             onPublishListings={handlePublishListings}
+            onViewMap={(nodeId) => {
+              if (nodeId) setFocusedNodeId(nodeId);
+              setActiveTab('growth');
+            }}
           />
         )}
 
         {activeTab === 'dispatch' && (
           <DispatchAndInbox
+            lang={lang}
             dispatches={dispatches}
             pings={pings}
             onAdvanceDispatch={handleAdvanceDispatch}
@@ -398,13 +481,20 @@ export function App() {
         )}
 
         {activeTab === 'growth' && (
-          <ClusterMapGrowth nodes={nodes} listings={listings.filter((l) => l.quantity > 0)} />
+          <ClusterMapGrowth
+            key={focusedNodeId || 'default-map'}
+            lang={lang}
+            nodes={nodes}
+            listings={listings.filter((l) => l.quantity > 0)}
+            focusedNodeId={focusedNodeId}
+          />
         )}
       </main>
 
       {/* Pickup Modal */}
       <DispatchModal
         key={dispatchTarget?.listing.id || 'closed'}
+        lang={lang}
         match={dispatchTarget}
         onClose={() => setDispatchTarget(null)}
         onConfirmDispatch={handleConfirmDispatch}

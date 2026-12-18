@@ -1,35 +1,113 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Building2,
   CheckCircle2,
   FileSpreadsheet,
   FileText,
+  MapPin,
   MessageSquare,
   PlusCircle,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { SAMPLE_MESSY_INPUTS } from '../data/seedData';
+import {
+  TRANSLATIONS,
+  translateCategory,
+  translateNodeType,
+  translateZone,
+  type Language,
+} from '../i18n/translations';
 import type {
   DataSourceType,
   IndustrialNode,
+  IndustrialZone,
+  NodeType,
   ParsedIngestionItem,
   SparePartListing,
 } from '../types/spare';
 import { parseMessyInventory } from '../utils/messyParser';
 
 interface IngestionStudioProps {
+  lang: Language;
   nodes: IndustrialNode[];
-  onPublishListings: (newListings: SparePartListing[]) => void;
+  onPublishListings: (newListings: SparePartListing[], newNode?: IndustrialNode) => void;
+  onViewMap: (nodeId?: string) => void;
+}
+
+const ZONE_DEFAULTS: Record<IndustrialZone, { distanceKm: number; etaMinutes: number }> = {
+  'Hingna MIDC': { distanceKm: 2.4, etaMinutes: 16 },
+  'MIHAN SEZ': { distanceKm: 9.0, etaMinutes: 30 },
+  'Butibori MIDC': { distanceKm: 19.0, etaMinutes: 45 },
+};
+
+const ZONE_BOUNDS: Record<
+  IndustrialZone,
+  { minX: number; maxX: number; minY: number; maxY: number }
+> = {
+  'Hingna MIDC': { minX: 110, maxX: 445, minY: 145, maxY: 345 },
+  'MIHAN SEZ': { minX: 585, maxX: 790, minY: 145, maxY: 280 },
+  'Butibori MIDC': { minX: 755, maxX: 915, minY: 385, maxY: 450 },
+};
+
+function pickMapPosition(
+  zone: IndustrialZone,
+  existingNodes: IndustrialNode[]
+): { mapX: number; mapY: number } {
+  const b = ZONE_BOUNDS[zone];
+  const obstacles = [
+    ...existingNodes.map((n) => ({ x: n.mapX, y: n.mapY })),
+    { x: 285, y: 245 }, // Buyer plant marker
+  ];
+
+  let best = { mapX: Math.round((b.minX + b.maxX) / 2), mapY: Math.round((b.minY + b.maxY) / 2) };
+  let bestMinDist = -1;
+
+  for (let x = b.minX; x <= b.maxX; x += 35) {
+    for (let y = b.minY; y <= b.maxY; y += 35) {
+      let minDist = Infinity;
+      for (const o of obstacles) {
+        const d = Math.hypot(x - o.x, y - o.y);
+        if (d < minDist) minDist = d;
+      }
+      if (minDist > bestMinDist) {
+        bestMinDist = minDist;
+        best = { mapX: x, mapY: y };
+      }
+    }
+  }
+
+  return best;
 }
 
 export const IngestionStudio: React.FC<IngestionStudioProps> = ({
+  lang,
   nodes,
   onPublishListings,
+  onViewMap,
 }) => {
+  const t = TRANSLATIONS[lang].ingest;
   const [rawText, setRawText] = useState<string>(SAMPLE_MESSY_INPUTS.whatsappRegister);
   const [sourceType, setSourceType] = useState<DataSourceType>('whatsapp_note');
+
+  // Default to creating a new factory/shop when adding new inventory
+  const [storeMode, setStoreMode] = useState<'new' | 'existing'>('new');
   const [selectedNodeId, setSelectedNodeId] = useState<string>(nodes[0]?.id || '');
+
+  // New factory/shop form state
+  const [newStoreName, setNewStoreName] = useState('');
+  const [newStoreType, setNewStoreType] = useState<NodeType>('Factory Store');
+  const [newStoreZone, setNewStoreZone] = useState<IndustrialZone>('Hingna MIDC');
+  const [newStorePlot, setNewStorePlot] = useState('');
+  const [newStoreContact, setNewStoreContact] = useState('');
+  const [newStorePhone, setNewStorePhone] = useState('');
+  const [newStoreDistance, setNewStoreDistance] = useState<number>(2.4);
+
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set());
-  const [publishedBanner, setPublishedBanner] = useState<number | null>(null);
+  const [publishedInfo, setPublishedInfo] = useState<{
+    count: number;
+    nodeId: string;
+  } | null>(null);
 
   const parsedItems = useMemo(() => parseMessyInventory(rawText), [rawText]);
 
@@ -38,11 +116,29 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
     [parsedItems, excludedIds]
   );
 
+  const handleZoneChange = (zone: IndustrialZone) => {
+    setNewStoreZone(zone);
+    setNewStoreDistance(ZONE_DEFAULTS[zone].distanceKm);
+  };
+
+  const handleFillSampleStore = () => {
+    setStoreMode('new');
+    setNewStoreName(
+      lang === 'mr' ? 'भारत ऑटो गिअर्स प्रा. लि.' : 'Bharat Auto Gears Pvt Ltd'
+    );
+    setNewStoreType('Factory Store');
+    setNewStoreZone('Hingna MIDC');
+    setNewStorePlot(lang === 'mr' ? 'प्लॉट K-12, हिंगणा MIDC' : 'Plot K-12, Hingna MIDC');
+    setNewStoreContact(lang === 'mr' ? 'राजेश पाटील' : 'Rajesh Patil');
+    setNewStorePhone('+91 98231 55410');
+    setNewStoreDistance(2.2);
+  };
+
   const handleLoadSample = (sampleText: string, src: DataSourceType) => {
     setRawText(sampleText);
     setSourceType(src);
     setExcludedIds(new Set());
-    setPublishedBanner(null);
+    setPublishedInfo(null);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,7 +150,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
       setRawText(text);
       setSourceType('spreadsheet_import');
       setExcludedIds(new Set());
-      setPublishedBanner(null);
+      setPublishedInfo(null);
     };
     reader.readAsText(file);
   };
@@ -68,12 +164,43 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
     });
   };
 
+  const canPublish =
+    activeItems.length > 0 &&
+    (storeMode === 'existing' ? Boolean(selectedNodeId) : newStoreName.trim().length > 0);
+
   const handlePublish = () => {
-    if (!activeItems.length || !selectedNodeId) return;
+    if (!canPublish) return;
     const now = Date.now();
+
+    let targetNodeId = selectedNodeId;
+    let createdNode: IndustrialNode | undefined;
+
+    if (storeMode === 'new') {
+      const pos = pickMapPosition(newStoreZone, nodes);
+      const dist = Math.max(0.5, Number(newStoreDistance) || ZONE_DEFAULTS[newStoreZone].distanceKm);
+      const eta = Math.max(8, Math.round(dist * 2.2 + 8));
+      targetNodeId = `node-custom-${now}`;
+      createdNode = {
+        id: targetNodeId,
+        name: newStoreName.trim(),
+        type: newStoreType,
+        zone: newStoreZone,
+        plot: newStorePlot.trim() || `${newStoreZone}`,
+        distanceKm: Number(dist.toFixed(1)),
+        etaMinutes: eta,
+        phone: newStorePhone.trim() || '+91 98230 00000',
+        contactPerson: newStoreContact.trim() || 'Store Manager',
+        responseRatePct: 95,
+        avgConfirmMins: 5,
+        mapX: pos.mapX,
+        mapY: pos.mapY,
+        verifiedSince: 'Newly Joined',
+      };
+    }
+
     const newListings: SparePartListing[] = activeItems.map((item, i) => ({
       id: `ingested-${now}-${i}`,
-      nodeId: selectedNodeId,
+      nodeId: targetNodeId,
       rawLabel: item.rawLine,
       partName: item.partName,
       normalizedSku: item.normalizedSku || `CUST-${now % 1000}-${i}`,
@@ -89,8 +216,16 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
       hoursSinceConfirmed: 0.1,
     }));
 
-    onPublishListings(newListings);
-    setPublishedBanner(newListings.length);
+    onPublishListings(newListings, createdNode);
+    setPublishedInfo({ count: newListings.length, nodeId: targetNodeId });
+
+    if (createdNode) {
+      setSelectedNodeId(createdNode.id);
+      setNewStoreName('');
+      setNewStorePlot('');
+      setNewStoreContact('');
+      setNewStorePhone('');
+    }
   };
 
   return (
@@ -98,66 +233,220 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">
-              Share Idle Spare Parts From Your Store
-            </h2>
-            <p className="text-sm text-slate-600 mt-0.5">
-              No special software needed. Upload a basic Excel/CSV file, or paste rough notes
-              from WhatsApp or a paper notebook — we clean it up automatically.
-            </p>
+            <h2 className="text-xl font-bold text-slate-900">{t.heading}</h2>
+            <p className="text-sm text-slate-600 mt-0.5">{t.subtitle}</p>
           </div>
 
-          <label className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer shrink-0">
-            <Upload className="h-4 w-4 text-indigo-600" />
-            Upload Excel / CSV File
-            <input
-              type="file"
-              accept=".csv,.tsv,.txt"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setStoreMode('new')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                storeMode === 'new'
+                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                  : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+              }`}
+            >
+              <Building2 className="h-4 w-4" />
+              {t.modeNew}
+            </button>
+
+            <label className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer">
+              <Upload className="h-4 w-4 text-indigo-600" />
+              {t.uploadBtn}
+              <input
+                type="file"
+                accept=".csv,.tsv,.txt"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
         </div>
 
-        {/* Step 1: Store & Format */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5">
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
-              1. Which factory or shop is this from?
-            </label>
-            <select
-              value={selectedNodeId}
-              onChange={(e) => setSelectedNodeId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
-            >
-              {nodes.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.name} ({n.zone})
-                </option>
-              ))}
-            </select>
+        {/* Step 1 & 2: New Factory/Shop (Default) OR Existing Factory/Shop */}
+        <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-700">{t.step1}</span>
+            <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+              <button
+                type="button"
+                onClick={() => setStoreMode('new')}
+                className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  storeMode === 'new'
+                    ? 'bg-white text-indigo-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t.modeNew}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStoreMode('existing')}
+                className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  storeMode === 'existing'
+                    ? 'bg-white text-indigo-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t.modeExisting}
+              </button>
+            </div>
           </div>
+
+          {storeMode === 'new' ? (
+            <div className="rounded-xl border border-indigo-200 bg-white p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-indigo-800 flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {t.newStoreTitle}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleFillSampleStore}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  {t.fillSampleStore}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t.storeNameLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={newStoreName}
+                    onChange={(e) => setNewStoreName(e.target.value)}
+                    placeholder={t.storeNamePlaceholder}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t.storeTypeLabel}
+                  </label>
+                  <select
+                    value={newStoreType}
+                    onChange={(e) => setNewStoreType(e.target.value as NodeType)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
+                  >
+                    <option value="Factory Store">{translateNodeType(lang, 'Factory Store')}</option>
+                    <option value="Local Dealer">{translateNodeType(lang, 'Local Dealer')}</option>
+                    <option value="Repair Shop">{translateNodeType(lang, 'Repair Shop')}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t.storeAreaLabel}
+                  </label>
+                  <select
+                    value={newStoreZone}
+                    onChange={(e) => handleZoneChange(e.target.value as IndustrialZone)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
+                  >
+                    <option value="Hingna MIDC">{translateZone(lang, 'Hingna MIDC')}</option>
+                    <option value="MIHAN SEZ">{translateZone(lang, 'MIHAN SEZ')}</option>
+                    <option value="Butibori MIDC">{translateZone(lang, 'Butibori MIDC')}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t.storePlotLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={newStorePlot}
+                    onChange={(e) => setNewStorePlot(e.target.value)}
+                    placeholder={t.storePlotPlaceholder}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-900 outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t.storeContactLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={newStoreContact}
+                    onChange={(e) => setNewStoreContact(e.target.value)}
+                    placeholder={t.storeContactPlaceholder}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-900 outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      {t.storePhoneLabel}
+                    </label>
+                    <input
+                      type="text"
+                      value={newStorePhone}
+                      onChange={(e) => setNewStorePhone(e.target.value)}
+                      placeholder={t.storePhonePlaceholder}
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      {t.storeDistanceLabel}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      max="40"
+                      value={newStoreDistance}
+                      onChange={(e) => setNewStoreDistance(Number(e.target.value) || 1)}
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <select
+                value={selectedNodeId}
+                onChange={(e) => setSelectedNodeId(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
+              >
+                {nodes.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.name} ({translateZone(lang, n.zone)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              2. Where did this list come from?
+              {t.step2}
             </label>
             <select
               value={sourceType}
               onChange={(e) => setSourceType(e.target.value as DataSourceType)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
+              className="w-full sm:w-1/2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
             >
-              <option value="whatsapp_note">WhatsApp / Text Message</option>
-              <option value="spreadsheet_import">Basic Excel / CSV Sheet</option>
-              <option value="paper_ocr">Paper Register / Notebook</option>
-              <option value="live_verified">Counted on Shelf Today</option>
+              <option value="whatsapp_note">{t.sourceOptions.whatsapp_note}</option>
+              <option value="spreadsheet_import">{t.sourceOptions.spreadsheet_import}</option>
+              <option value="paper_ocr">{t.sourceOptions.paper_ocr}</option>
+              <option value="live_verified">{t.sourceOptions.live_verified}</option>
             </select>
           </div>
         </div>
 
         {/* Sample Presets */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">Try an example list:</span>
+          <span className="text-xs font-semibold text-slate-500">{t.tryExample}</span>
           <button
             type="button"
             onClick={() =>
@@ -166,7 +455,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-800 hover:bg-violet-100 cursor-pointer"
           >
             <MessageSquare className="h-3.5 w-3.5" />
-            Sample WhatsApp Note
+            {t.sampleWhatsapp}
           </button>
           <button
             type="button"
@@ -176,7 +465,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 cursor-pointer"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
-            Sample Excel Sheet
+            {t.sampleExcel}
           </button>
           <button
             type="button"
@@ -184,7 +473,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
           >
             <FileText className="h-3.5 w-3.5" />
-            Sample Paper Notebook
+            {t.samplePaper}
           </button>
         </div>
 
@@ -193,32 +482,47 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           value={rawText}
           onChange={(e) => {
             setRawText(e.target.value);
-            setPublishedBanner(null);
+            setPublishedInfo(null);
           }}
-          placeholder="Paste your spare parts list here (one item per line)..."
+          placeholder={t.textareaPlaceholder}
           className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3.5 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:bg-white"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-slate-500">
-            Found <strong>{activeItems.length}</strong> parts ready to add below.
-          </span>
+          <div className="space-y-0.5">
+            <span className="text-xs text-slate-500 block">
+              {t.foundCount(activeItems.length)}
+            </span>
+            {storeMode === 'new' && !newStoreName.trim() && (
+              <span className="text-xs font-medium text-amber-700 block">
+                {t.nameRequiredHint}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={handlePublish}
-            disabled={!activeItems.length}
+            disabled={!canPublish}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
           >
             <PlusCircle className="h-4 w-4" />
-            Add {activeItems.length} Part{activeItems.length === 1 ? '' : 's'} to Directory
+            {t.addBtn(activeItems.length)}
           </button>
         </div>
 
-        {publishedBanner !== null && (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            Added <strong>{publishedBanner}</strong> parts! Go to{' '}
-            <strong>Find a Part</strong> to search them right away.
+        {publishedInfo && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>{t.addedBanner(publishedInfo.count)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onViewMap(publishedInfo.nodeId)}
+              className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+            >
+              {t.viewOnMapBtn}
+            </button>
           </div>
         )}
       </div>
@@ -227,23 +531,21 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
       <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
         <div className="border-b border-slate-200 bg-slate-50 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-900">
-            3. Check What We Understood ({parsedItems.length} items)
+            {t.step3Title(parsedItems.length)}
           </h3>
-          <span className="text-xs text-slate-500">
-            Uncheck any line you don&apos;t want to share
-          </span>
+          <span className="text-xs text-slate-500">{t.step3Hint}</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs sm:text-sm">
             <thead className="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
               <tr>
-                <th className="px-4 py-2.5">Share?</th>
-                <th className="px-4 py-2.5">Part Name</th>
-                <th className="px-4 py-2.5">Part Code</th>
-                <th className="px-4 py-2.5">Type & Shelf</th>
-                <th className="px-4 py-2.5">Qty</th>
-                <th className="px-4 py-2.5">Note</th>
+                <th className="px-4 py-2.5">{t.cols.share}</th>
+                <th className="px-4 py-2.5">{t.cols.partName}</th>
+                <th className="px-4 py-2.5">{t.cols.partCode}</th>
+                <th className="px-4 py-2.5">{t.cols.typeShelf}</th>
+                <th className="px-4 py-2.5">{t.cols.qty}</th>
+                <th className="px-4 py-2.5">{t.cols.note}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -265,7 +567,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     <td className="px-4 py-3 max-w-xs">
                       <div className="font-semibold text-slate-900">{item.partName}</div>
                       <div className="text-xs text-slate-400 truncate">
-                        Original: {item.rawLine}
+                        {t.originalPrefix} {item.rawLine}
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -274,25 +576,27 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           {item.normalizedSku}
                         </span>
                       ) : (
-                        <span className="text-xs text-slate-400">By name only</span>
+                        <span className="text-xs text-slate-400">{t.byNameOnly}</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-slate-800">{item.category}</div>
+                      <div className="font-medium text-slate-800">
+                        {translateCategory(lang, item.category)}
+                      </div>
                       <div className="text-xs text-slate-500">{item.binLocation}</div>
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900">
-                      {item.isQtyApproximate ? 'About ' : ''}
-                      {item.quantity} pcs
+                      {item.isQtyApproximate ? t.about : ''}
+                      {item.quantity} {t.pcs}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {item.isQtyApproximate || item.condition === 'Unverified' ? (
                         <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-amber-800 font-medium">
-                          Buyer will confirm
+                          {t.buyerConfirm}
                         </span>
                       ) : (
                         <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-emerald-800 font-medium">
-                          Ready to share
+                          {t.readyToShare}
                         </span>
                       )}
                     </td>

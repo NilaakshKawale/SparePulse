@@ -8,19 +8,31 @@ import {
   TrendingUp,
   Wrench,
 } from 'lucide-react';
-import { GROWTH_PHASES } from '../data/seedData';
+import {
+  TRANSLATIONS,
+  translateNodeType,
+  translateZone,
+  type Language,
+} from '../i18n/translations';
 import type { IndustrialNode, SparePartListing } from '../types/spare';
 
 interface ClusterMapGrowthProps {
+  lang: Language;
   nodes: IndustrialNode[];
   listings: SparePartListing[];
+  focusedNodeId?: string;
 }
 
 export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
+  lang,
   nodes,
   listings,
+  focusedNodeId,
 }) => {
-  const [selectedNodeId, setSelectedNodeId] = useState<string>(nodes[0]?.id || '');
+  const t = TRANSLATIONS[lang].mapGrowth;
+  const [selectedNodeId, setSelectedNodeId] = useState<string>(
+    focusedNodeId || nodes[0]?.id || ''
+  );
   const [activePhase, setActivePhase] = useState<number>(1);
 
   const countByNode = useMemo(() => {
@@ -32,7 +44,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
   }, [listings]);
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) || nodes[0];
-  const phase = GROWTH_PHASES.find((p) => p.id === activePhase) || GROWTH_PHASES[0];
+  const phase = t.phases.find((p) => p.id === activePhase) || t.phases[0];
 
   return (
     <div className="space-y-6">
@@ -43,24 +55,22 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
             <div>
               <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <MapPin className="h-5 w-5 text-indigo-600" />
-                Nearby Factories & Shops Map
+                {t.mapTitle}
               </h2>
-              <p className="text-xs text-slate-500">
-                Click any circle on the map to see their phone number and spare parts
-              </p>
+              <p className="text-xs text-slate-500">{t.mapSub}</p>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> Your Plant
+                <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> {t.legendPlant}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Factory
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {t.legendFactory}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-sky-500" /> Dealer
+                <span className="h-2.5 w-2.5 rounded-full bg-sky-500" /> {t.legendDealer}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Repair Shop
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> {t.legendRepair}
               </span>
             </div>
           </div>
@@ -78,7 +88,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
                 strokeDasharray="6 6"
               />
               <text x="80" y="120" fill="#6ee7b7" fontSize="14" fontWeight="700">
-                HINGNA MIDC (Start Here · 1–3.5 km)
+                {t.zoneHingna}
               </text>
 
               <rect
@@ -92,7 +102,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
                 strokeDasharray="6 6"
               />
               <text x="570" y="125" fill="#7dd3fc" fontSize="14" fontWeight="700">
-                MIHAN SEZ (8–10 km)
+                {t.zoneMihan}
               </text>
 
               <rect
@@ -106,7 +116,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
                 strokeDasharray="6 6"
               />
               <text x="740" y="362" fill="#d8b4fe" fontSize="13" fontWeight="700">
-                BUTIBORI MIDC (19+ km)
+                {t.zoneButibori}
               </text>
 
               {nodes.map((n) => (
@@ -136,7 +146,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
                   fontSize="11"
                   fontWeight="700"
                 >
-                  YOUR FACTORY
+                  {t.yourFactory}
                 </text>
               </g>
 
@@ -156,7 +166,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
                     transform={`translate(${n.mapX}, ${n.mapY})`}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${n.name} (${n.zone}) — ${count} spares`}
+                    aria-label={`${n.name} (${n.zone}) — ${count}`}
                     onClick={() => setSelectedNodeId(n.id)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -203,7 +213,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
                 <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                   {selectedNode.type === 'Factory Store' && <Building2 className="h-3.5 w-3.5" />}
                   {selectedNode.type === 'Repair Shop' && <Wrench className="h-3.5 w-3.5" />}
-                  {selectedNode.type} · {selectedNode.zone}
+                  {translateNodeType(lang, selectedNode.type)} · {translateZone(lang, selectedNode.zone)}
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-slate-900">
                   {selectedNode.name}
@@ -213,21 +223,23 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <div className="text-xs text-slate-500">Travel Time</div>
+                  <div className="text-xs text-slate-500">{t.travelTime}</div>
                   <div className="text-sm font-extrabold text-emerald-700 flex items-center gap-1 mt-0.5">
                     <Clock className="h-4 w-4" />
-                    {selectedNode.etaMinutes} mins
+                    {selectedNode.etaMinutes} {t.mins}
                   </div>
-                  <div className="text-xs text-slate-500">{selectedNode.distanceKm} km away</div>
+                  <div className="text-xs text-slate-500">
+                    {selectedNode.distanceKm} {t.kmAway}
+                  </div>
                 </div>
 
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <div className="text-xs text-slate-500">Reply Speed</div>
+                  <div className="text-xs text-slate-500">{t.replySpeed}</div>
                   <div className="text-sm font-extrabold text-slate-900 mt-0.5">
-                    ~{selectedNode.avgConfirmMins} mins
+                    ~{selectedNode.avgConfirmMins} {t.mins}
                   </div>
                   <div className="text-xs text-slate-500">
-                    {selectedNode.responseRatePct}% reply rate
+                    {t.replyRate(selectedNode.responseRatePct)}
                   </div>
                 </div>
               </div>
@@ -242,7 +254,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
 
               <div>
                 <div className="text-xs font-bold text-slate-700 mb-2">
-                  Parts Available Here ({countByNode[selectedNode.id] || 0})
+                  {t.partsHere(countByNode[selectedNode.id] || 0)}
                 </div>
                 <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                   {listings
@@ -256,8 +268,9 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
                           {l.partName}
                         </span>
                         <span className="font-semibold text-slate-600 shrink-0">
-                          {l.isQtyApproximate ? 'About ' : ''}
-                          {l.quantity} {l.unit}
+                          {l.isQtyApproximate ? t.about : ''}
+                          {l.quantity}{' '}
+                          {lang === 'mr' && l.unit === 'pcs' ? 'नग' : l.unit}
                         </span>
                       </div>
                     ))}
@@ -274,15 +287,13 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-indigo-600" />
-              How It Starts Small & Grows
+              {t.growthTitle}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Start with just 10 nearby factories & dealers in one industrial area, then expand.
-            </p>
+            <p className="text-xs sm:text-sm text-slate-600">{t.growthSub}</p>
           </div>
 
           <div className="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1 shrink-0">
-            {GROWTH_PHASES.map((p) => (
+            {t.phases.map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -293,7 +304,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Step {p.id}
+                {t.stepLabel(p.id)}
               </button>
             ))}
           </div>
@@ -309,13 +320,13 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
 
             <div className="grid grid-cols-2 gap-2 pt-2">
               <div className="rounded-lg bg-white border border-slate-200 p-2.5">
-                <div className="text-[11px] text-slate-500">Members</div>
+                <div className="text-[11px] text-slate-500">{t.members}</div>
                 <div className="text-xs font-bold text-slate-900 mt-0.5">
                   {phase.nodesCount}
                 </div>
               </div>
               <div className="rounded-lg bg-white border border-slate-200 p-2.5">
-                <div className="text-[11px] text-slate-500">Avg Delivery</div>
+                <div className="text-[11px] text-slate-500">{t.avgDelivery}</div>
                 <div className="text-xs font-bold text-emerald-700 mt-0.5">
                   {phase.medianEta}
                 </div>
@@ -325,7 +336,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
 
           <div className="lg:col-span-2 space-y-2.5">
             <div className="text-xs font-bold text-slate-500 uppercase">
-              How it works in this stage
+              {t.howItWorks}
             </div>
             <ul className="space-y-2">
               {phase.howItWorks.map((bullet, idx) => (
@@ -339,7 +350,7 @@ export const ClusterMapGrowth: React.FC<ClusterMapGrowthProps> = ({
               ))}
             </ul>
             <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs sm:text-sm text-emerald-900">
-              <strong>Why it grows:</strong> {phase.unlocksNext}
+              <strong>{t.whyItGrows}</strong> {phase.unlocksNext}
             </div>
           </div>
         </div>
