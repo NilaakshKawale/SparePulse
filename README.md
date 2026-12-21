@@ -43,16 +43,21 @@ SparePulse helps factories, local dealers, and repair shops in industrial cluste
 | `POST` | `/api/pings/:id/respond` | Supplier/Admin | Confirm held or mark out-of-stock (atomic ping + listing update) |
 | `GET` | `/api/dispatches` | Auth | List pickup orders (scoped to tenant for non-admins) |
 | `POST` | `/api/dispatches` | Auth | Create pickup order with atomic stock check & decrement (`409` on oversell) |
-| `POST` | `/api/dispatches/:id/advance` | Party/Admin | Advance pickup status through validated state machine |
+| `POST` | `/api/dispatches/:id/verify-code` | Buyer/Seller/Admin | Verify 4-digit Pickup Code (Seller) or Delivery Code (Buyer) |
+| `POST` | `/api/dispatches/:id/advance` | Party/Admin | Advance pickup status (`400 BOTH_CODES_REQUIRED` if either code is unverified before delivery) |
 | `POST` | `/api/admin/reset` | Admin | Reset database to clean seed state |
 
-### Seeded Demo Accounts (Local Development)
+## Login Details (Seeded Demo Accounts)
 
-Passwords can be overridden via `SPAREPULSE_ADMIN_PASSWORD` and `SPAREPULSE_DEMO_PASSWORD`.
+Use any of the accounts below on the Sign-In screen (or click them directly under **Quick Demo Accounts**). You can also create a new factory/shop account from the **Register Factory / Shop** tab.
 
-- **Cluster Admin**: `admin@sparepulse.local` / `admin1234`
-- **Local Dealer (Mahalaxmi Bearings)**: `suresh@mahalaxmibearings.in` / `demo1234`
-- **Factory Store (Vidarbha Packaging)**: `ramesh@vidarbhapack.in` / `demo1234`
+Passwords can be overridden via the `SPAREPULSE_ADMIN_PASSWORD` and `SPAREPULSE_DEMO_PASSWORD` environment variables.
+
+| Role | Name | Factory / Store | Email | Password | Access / Notes |
+| --- | --- | --- | --- | --- | --- |
+| **Cluster Admin** | Cluster Admin (Nagpur Belt) | All Stores | `admin@sparepulse.local` | `admin1234` | Full cluster view: can verify both Pickup & Delivery codes, add new stores, and reset demo data |
+| **Local Dealer** (`member`) | Suresh Agrawal | Mahalaxmi Industrial Bearings & Mill Store | `suresh@mahalaxmibearings.in` | `demo1234` | Seller on seeded order `DSP-4821` (Pickup Code `7492` verified); Buyer on completed `DSP-4798` |
+| **Factory Store** (`member`) | Ramesh Deshmukh | Vidarbha Packaging & Corrugation Pvt Ltd | `ramesh@vidarbhapack.in` | `demo1234` | Buyer on seeded order `DSP-4821` (enter Delivery Code `3815` to close); Seller on completed `DSP-4798` |
 
 ## Run Locally
 
