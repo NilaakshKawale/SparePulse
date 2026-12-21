@@ -92,7 +92,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
                     Math.max(1, Math.min(match.listing.quantity, Number(e.target.value) || 1))
                   )
                 }
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-semibold outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm font-semibold outline-none focus:border-indigo-500"
               />
             </div>
 
@@ -106,7 +106,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
                 min={5000}
                 value={downtimeCostPerHr}
                 onChange={(e) => setDowntimeCostPerHr(Math.max(5000, Number(e.target.value) || 0))}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-semibold outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm font-semibold outline-none focus:border-indigo-500"
               />
             </div>
           </div>

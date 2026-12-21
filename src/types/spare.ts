@@ -204,9 +204,30 @@ export type DeliveryMode =
   | 'Hyperlocal Porter Van'
   | 'Dealer Express';
 
+export type DispatchEventType =
+  | 'order_created'
+  | 'pickup_code_verified'
+  | 'delivery_code_verified'
+  | 'status_changed'
+  | 'delivered_closed';
+
+export interface DispatchEvent {
+  id: string;
+  dispatchId: string;
+  eventType: DispatchEventType;
+  actorRole: 'buyer' | 'seller' | 'admin' | 'system';
+  actorName: string;
+  note: string;
+  createdAt: string;
+}
+
 export interface DispatchOrder {
   id: string;
   listingId: string;
+  buyerTenantId?: string | null;
+  buyerUserId?: string | null;
+  buyerName?: string;
+  supplierTenantId?: string;
   partName: string;
   sku: string;
   fromNodeName: string;
@@ -216,10 +237,19 @@ export interface DispatchOrder {
   quantity: number;
   deliveryMode: DeliveryMode;
   gatePassOtp: string;
+  deliveryOtp: string;
+  pickupCodeVerified: boolean;
+  pickupVerifiedAt?: string | null;
+  pickupVerifiedBy?: string | null;
+  deliveryCodeVerified: boolean;
+  deliveryVerifiedAt?: string | null;
+  deliveryVerifiedBy?: string | null;
+  deliveredAt?: string | null;
   status: DispatchStatus;
   createdAt: string;
   estimatedDowntimeCostPerHrInr: number;
   hoursSaved: number;
+  history: DispatchEvent[];
 }
 
 export interface ParsedIngestionItem {

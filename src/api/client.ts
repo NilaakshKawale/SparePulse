@@ -150,6 +150,15 @@ export const api = {
       { method: 'POST' }
     ),
 
+  verifyDispatchCode: (id: string, codeType: 'pickup' | 'delivery', code: string) =>
+    request<{ dispatch: DispatchOrder; seq: number }>(
+      `/api/dispatches/${encodeURIComponent(id)}/verify-code`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ codeType, code }),
+      }
+    ),
+
   publishBulkListings: (listings: SparePartListing[], newNode?: IndustrialNode) =>
     request<{ node: IndustrialNode | null; listings: SparePartListing[]; seq: number }>(
       '/api/listings/bulk',

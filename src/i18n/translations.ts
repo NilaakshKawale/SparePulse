@@ -94,9 +94,18 @@ export const TRANSLATIONS = {
       pingSentTitle: (nodeName: string) => `Message sent to ${nodeName}`,
       pingSentSub: (contact: string, mins: number) =>
         `${contact} usually replies in ~${mins} mins.`,
-      dispatchTitle: (otp: string) => `Pickup confirmed · Code ${otp}`,
+      dispatchTitle: (otp: string, deliveryOtp?: string) =>
+        deliveryOtp
+          ? `Pickup ${otp} · Delivery ${deliveryOtp}`
+          : `Pickup confirmed · Code ${otp}`,
       dispatchSub: (mins: number, nodeName: string) =>
-        `Ready in ~${mins} mins from ${nodeName}.`,
+        `Ready in ~${mins} mins from ${nodeName}. Both 4-digit codes are required to close.`,
+      codeVerifiedTitle: (type: 'pickup' | 'delivery') =>
+        type === 'pickup' ? 'Pickup code verified' : 'Delivery code verified',
+      codeVerifiedSub: (id: string, bothDone: boolean) =>
+        bothDone
+          ? `Order ${id}: both ends verified — ready to mark delivered.`
+          : `Order ${id}: waiting for the other party's 4-digit code.`,
       publishedTitle: (count: number, nodeName?: string) =>
         nodeName
           ? `Added ${nodeName} + ${count} parts`
@@ -168,19 +177,44 @@ export const TRANSLATIONS = {
         },
       } satisfies Record<DeliveryMode, { label: string; desc: string }>,
       minsUnit: 'mins',
-      otpHelperPrefix: "You'll get a 4-digit",
-      otpHelperBold: 'Pickup Code',
-      otpHelperSuffix: 'to show at the gate or counter — no long paperwork needed.',
+      otpHelperPrefix: "You'll get two 4-digit codes:",
+      otpHelperBold: 'Pickup Code & Delivery Code',
+      otpHelperSuffix: '— both buyer and seller must enter their code to close the deal.',
       cancel: 'Cancel',
       confirm: 'Confirm Pickup',
     },
     dispatchPage: {
       pickupsTitle: 'Your Pickups & Deliveries',
-      pickupsSub: 'Show the 4-digit Pickup Code when collecting the part',
+      pickupsSub: 'Split by Buyer & Seller · Both 4-digit codes required to close delivery',
+      buyerSectionTitle: 'Buyer',
+      buyerSectionSub: 'Orders you are buying / receiving (enter Delivery Code on receipt)',
+      sellerSectionTitle: 'Seller',
+      sellerSectionSub: 'Orders you are fulfilling / handing over (verify Pickup Code at gate)',
+      buyerTag: 'Buyer',
+      sellerTag: 'Seller',
+      emptyBuyer: 'No active or past buyer deals yet.',
+      emptySeller: 'No active or past seller deals yet.',
+      buyerPrefix: 'Buyer:',
+      sellerPrefix: 'Seller:',
       orderPrefix: 'Order',
       fromPrefix: 'From:',
       minsAway: 'mins away',
       pickupCode: 'Pickup Code',
+      deliveryCode: 'Delivery Code',
+      pickupCodeLabel: 'Seller verifies Pickup Code',
+      deliveryCodeLabel: 'Buyer verifies Delivery Code',
+      codePlaceholder: '4-digit code',
+      verifyBtn: 'Verify',
+      verifiedBadge: 'Verified',
+      pendingBadge: 'Pending',
+      verifiedBy: (who: string) => `Verified by ${who}`,
+      bothCodesRequiredHint: 'Verify both Pickup Code & Delivery Code to mark delivered.',
+      readyToCloseHint: 'Both codes verified — ready to mark delivered & close deal.',
+      awaitingRoleVerify: (side: 'buyer' | 'seller') =>
+        side === 'seller'
+          ? 'Waiting for Seller to enter Pickup Code'
+          : 'Waiting for Buyer to enter Delivery Code',
+      codeErrorFormat: 'Enter a valid 4-digit code.',
       steps: {
         requested: 'Requested',
         confirmed_on_shelf: 'Confirmed',
@@ -194,7 +228,28 @@ export const TRANSLATIONS = {
         delivered_line_restarted: 'Delivered',
       } satisfies Record<DispatchStatus, string>,
       lossAvoided: 'Loss avoided:',
-      partDelivered: 'Part Delivered',
+      partDelivered: 'Deal Closed & Delivered',
+      historyTitle: 'Delivery & Pickup History',
+      historySub: 'Complete record of every pickup, delivery, code verification, and closed deal',
+      historyEmpty: 'No matching delivery records yet.',
+      historyFilters: {
+        all: 'All',
+        buyer: 'Buyer',
+        seller: 'Seller',
+        completed: 'Completed',
+        active: 'Active',
+      },
+      historyCols: {
+        order: 'Order / Part',
+        role: 'Role & Parties',
+        codes: 'Pickup & Delivery Codes',
+        status: 'Status',
+        saved: 'Loss Avoided',
+        timeline: 'Timeline',
+      },
+      viewTimeline: 'Show timeline',
+      hideTimeline: 'Hide timeline',
+      historyCount: (n: number) => `${n} record${n === 1 ? '' : 's'}`,
       checksTitle: 'Availability Checks',
       checksSub: 'Quick replies from nearby stores before you send someone',
       waitingBadge: (n: number) => `${n} Waiting`,
@@ -422,9 +477,18 @@ export const TRANSLATIONS = {
       pingSentTitle: (nodeName: string) => `${nodeName} यांना संदेश पाठवला`,
       pingSentSub: (contact: string, mins: number) =>
         `${contact} साधारण ~${mins} मिनिटांत उत्तर देतात.`,
-      dispatchTitle: (otp: string) => `पिकअप निश्चित · कोड ${otp}`,
+      dispatchTitle: (otp: string, deliveryOtp?: string) =>
+        deliveryOtp
+          ? `पिकअप ${otp} · डिलिव्हरी ${deliveryOtp}`
+          : `पिकअप निश्चित · कोड ${otp}`,
       dispatchSub: (mins: number, nodeName: string) =>
-        `${nodeName} येथून ~${mins} मिनिटांत तयार.`,
+        `${nodeName} येथून ~${mins} मिनिटांत तयार. व्यवहार पूर्ण करण्यासाठी दोन्ही ४-अंकी कोड आवश्यक आहेत.`,
+      codeVerifiedTitle: (type: 'pickup' | 'delivery') =>
+        type === 'pickup' ? 'पिकअप कोड तपासला गेला' : 'डिलिव्हरी कोड तपासला गेला',
+      codeVerifiedSub: (id: string, bothDone: boolean) =>
+        bothDone
+          ? `ऑर्डर ${id}: दोन्ही बाजूंची खात्री झाली — आता डिलिव्हरी पूर्ण करू शकता.`
+          : `ऑर्डर ${id}: दुसऱ्या बाजूच्या ४-अंकी कोडची प्रतीक्षा आहे.`,
       publishedTitle: (count: number, nodeName?: string) =>
         nodeName
           ? `${nodeName} व ${count} सुटे भाग जोडले`
@@ -496,19 +560,44 @@ export const TRANSLATIONS = {
         },
       } satisfies Record<DeliveryMode, { label: string; desc: string }>,
       minsUnit: 'मि.',
-      otpHelperPrefix: 'गेटवर किंवा काउंटरवर दाखवण्यासाठी तुम्हाला ४-अंकी',
-      otpHelperBold: 'पिकअप कोड',
-      otpHelperSuffix: 'मिळेल — जास्तीच्या कागदपत्रांची गरज नाही.',
+      otpHelperPrefix: 'तुम्हाला दोन ४-अंकी कोड मिळतील:',
+      otpHelperBold: 'पिकअप कोड आणि डिलिव्हरी कोड',
+      otpHelperSuffix: '— व्यवहार बंद करण्यासाठी खरेदीदार व विक्रेता दोघांनीही कोड टाकणे आवश्यक आहे.',
       cancel: 'रद्द करा',
       confirm: 'पिकअप निश्चित करा',
     },
     dispatchPage: {
       pickupsTitle: 'तुमचे पिकअप आणि डिलिव्हरी',
-      pickupsSub: 'पार्ट घेताना हा ४-अंकी पिकअप कोड दाखवा',
+      pickupsSub: 'खरेदीदार व विक्रेता विभाग · व्यवहार पूर्ण करण्यासाठी दोन्ही ४-अंकी कोड आवश्यक',
+      buyerSectionTitle: 'खरेदीदार (Buyer)',
+      buyerSectionSub: 'तुम्ही खरेदी केलेल्या / मागवलेल्या ऑर्डर (मिळाल्यावर डिलिव्हरी कोड टाका)',
+      sellerSectionTitle: 'विक्रेता (Seller)',
+      sellerSectionSub: 'तुम्ही पाठवत असलेल्या ऑर्डर (गेटवर पिकअप कोड तपासा)',
+      buyerTag: 'खरेदीदार (Buyer)',
+      sellerTag: 'विक्रेता (Seller)',
+      emptyBuyer: 'अद्याप कोणतीही खरेदीदार ऑर्डर नाही.',
+      emptySeller: 'अद्याप कोणतीही विक्रेता ऑर्डर नाही.',
+      buyerPrefix: 'खरेदीदार:',
+      sellerPrefix: 'विक्रेता:',
       orderPrefix: 'ऑर्डर',
       fromPrefix: 'येथून:',
       minsAway: 'मि. अंतरावर',
       pickupCode: 'पिकअप कोड',
+      deliveryCode: 'डिलिव्हरी कोड',
+      pickupCodeLabel: 'विक्रेता पिकअप कोड तपासेल',
+      deliveryCodeLabel: 'खरेदीदार डिलिव्हरी कोड तपासेल',
+      codePlaceholder: '४-अंकी कोड',
+      verifyBtn: 'तपासा',
+      verifiedBadge: 'तपासलेले',
+      pendingBadge: 'प्रलंबित',
+      verifiedBy: (who: string) => `${who} यांनी तपासले`,
+      bothCodesRequiredHint: 'डिलिव्हरी पूर्ण करण्यासाठी पिकअप आणि डिलिव्हरी दोन्ही कोड तपासणे आवश्यक आहे.',
+      readyToCloseHint: 'दोन्ही कोड तपासले — डिलिव्हरी पूर्ण करण्यास तयार.',
+      awaitingRoleVerify: (side: 'buyer' | 'seller') =>
+        side === 'seller'
+          ? 'विक्रेत्याकडून पिकअप कोडची प्रतीक्षा'
+          : 'खरेदीदाराकडून डिलिव्हरी कोडची प्रतीक्षा',
+      codeErrorFormat: 'वैध ४-अंकी कोड टाका.',
       steps: {
         requested: 'विनंती केली',
         confirmed_on_shelf: 'खात्री झाली',
@@ -522,7 +611,28 @@ export const TRANSLATIONS = {
         delivered_line_restarted: 'मिळाले',
       } satisfies Record<DispatchStatus, string>,
       lossAvoided: 'वाचलेला तोटा:',
-      partDelivered: 'पार्ट मिळाला',
+      partDelivered: 'व्यवहार पूर्ण व पार्ट मिळाला',
+      historyTitle: 'डिलिव्हरी व पिकअप इतिहास',
+      historySub: 'प्रत्येक पिकअप, डिलिव्हरी, कोड पडताळणी आणि पूर्ण झालेल्या व्यवहारांची संपूर्ण नोंद',
+      historyEmpty: 'जुळणारा कोणताही डिलिव्हरी इतिहास नाही.',
+      historyFilters: {
+        all: 'सर्व',
+        buyer: 'खरेदीदार',
+        seller: 'विक्रेता',
+        completed: 'पूर्ण',
+        active: 'सक्रिय',
+      },
+      historyCols: {
+        order: 'ऑर्डर / पार्ट',
+        role: 'भूमिका व पक्ष',
+        codes: 'पिकअप व डिलिव्हरी कोड',
+        status: 'स्थिती',
+        saved: 'वाचलेला तोटा',
+        timeline: 'घटनाक्रम',
+      },
+      viewTimeline: 'घटनाक्रम पहा',
+      hideTimeline: 'घटनाक्रम लपवा',
+      historyCount: (n: number) => `${n} नोंदी`,
       checksTitle: 'स्टॉक उपलब्धता चौकशी',
       checksSub: 'माणूस पाठवण्यापूर्वी जवळच्या दुकानांची झटपट उत्तरे',
       waitingBadge: (n: number) => `${n} प्रतीक्षेत`,

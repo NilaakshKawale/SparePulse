@@ -328,7 +328,7 @@ export function App() {
       setDispatchTarget(null);
       setActiveTab('dispatch');
       setToast({
-        title: t.toasts.dispatchTitle(res.dispatch.gatePassOtp),
+        title: t.toasts.dispatchTitle(res.dispatch.gatePassOtp, res.dispatch.deliveryOtp),
         subtitle: t.toasts.dispatchSub(res.dispatch.etaMinutes, match.node.name),
         variant: 'success',
       });
@@ -351,8 +351,37 @@ export function App() {
       setDispatches((prev) =>
         prev.map((d) => (d.id === res.dispatch.id ? res.dispatch : d))
       );
+      void refreshAnalytics();
     } catch (err) {
       showError(err, 'Could not update dispatch status');
+    }
+  };
+
+  const handleVerifyDispatchCode = async (
+    id: string,
+    codeType: 'pickup' | 'delivery',
+    code: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await api.verifyDispatchCode(id, codeType, code);
+      setDispatches((prev) =>
+        prev.map((d) => (d.id === res.dispatch.id ? res.dispatch : d))
+      );
+      setToast({
+        title: t.toasts.codeVerifiedTitle(codeType),
+        subtitle: t.toasts.codeVerifiedSub(
+          res.dispatch.id,
+          res.dispatch.pickupCodeVerified && res.dispatch.deliveryCodeVerified
+        ),
+        variant: 'success',
+      });
+      return { ok: true };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Verification failed.';
+      if (err instanceof ApiError && err.status === 401) {
+        clearSessionState();
+      }
+      return { ok: false, error: message };
     }
   };
 
@@ -697,9 +726,11 @@ export function App() {
             {activeTab === 'dispatch' && (
               <DispatchAndInbox
                 lang={lang}
+                currentUser={currentUser}
                 dispatches={dispatches}
                 pings={pings}
                 onAdvanceDispatch={handleAdvanceDispatch}
+                onVerifyDispatchCode={handleVerifyDispatchCode}
                 onRespondPing={handleRespondPing}
               />
             )}

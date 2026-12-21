@@ -166,6 +166,8 @@ function initSchema(db) {
       id TEXT PRIMARY KEY,
       listing_id TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
       requester_tenant_id TEXT REFERENCES tenants(id) ON DELETE SET NULL,
+      buyer_user_id TEXT,
+      buyer_name TEXT,
       supplier_tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
       part_name TEXT NOT NULL,
       sku TEXT NOT NULL,
@@ -176,6 +178,14 @@ function initSchema(db) {
       quantity INTEGER NOT NULL CHECK (quantity > 0),
       delivery_mode TEXT NOT NULL,
       gate_pass_otp TEXT NOT NULL,
+      delivery_otp TEXT NOT NULL DEFAULT '0000',
+      pickup_code_verified INTEGER NOT NULL DEFAULT 0,
+      pickup_verified_at TEXT,
+      pickup_verified_by TEXT,
+      delivery_code_verified INTEGER NOT NULL DEFAULT 0,
+      delivery_verified_at TEXT,
+      delivery_verified_by TEXT,
+      delivered_at TEXT,
       status TEXT NOT NULL CHECK (status IN ('requested', 'confirmed_on_shelf', 'runner_dispatched', 'delivered_line_restarted')),
       estimated_downtime_cost_per_hr_inr REAL NOT NULL,
       hours_saved REAL NOT NULL,
@@ -185,6 +195,18 @@ function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_dispatches_supplier ON dispatches(supplier_tenant_id);
     CREATE INDEX IF NOT EXISTS idx_dispatches_requester ON dispatches(requester_tenant_id);
+
+    CREATE TABLE IF NOT EXISTS dispatch_events (
+      id TEXT PRIMARY KEY,
+      dispatch_id TEXT NOT NULL REFERENCES dispatches(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      note TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_dispatch_events_dispatch ON dispatch_events(dispatch_id);
 
     CREATE TABLE IF NOT EXISTS audit_events (
       seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -309,18 +331,41 @@ function seedCoreData(db) {
 
   const insertDispatch = db.prepare(`
     INSERT INTO dispatches (
-      id, listing_id, requester_tenant_id, supplier_tenant_id, part_name, sku,
-      from_node_name, from_plot, distance_km, eta_minutes, quantity, delivery_mode,
-      gate_pass_otp, status, estimated_downtime_cost_per_hr_inr, hours_saved,
+      id, listing_id, requester_tenant_id, buyer_user_id, buyer_name, supplier_tenant_id,
+      part_name, sku, from_node_name, from_plot, distance_km, eta_minutes, quantity,
+      delivery_mode, gate_pass_otp, delivery_otp,
+      pickup_code_verified, pickup_verified_at, pickup_verified_by,
+      delivery_code_verified, delivery_verified_at, delivery_verified_by,
+      delivered_at, status, estimated_downtime_cost_per_hr_inr, hours_saved,
       created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
+  const insertDispatchEvent = db.prepare(`
+    INSERT INTO dispatch_events (
+      id, dispatch_id, event_type, actor_role, actor_name, note, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  const tenantNameById = new Map(SEED_NODES.map((n) => [n.id, n.name]));
+
   for (const d of SEED_DISPATCHES) {
+    const buyerTenantId = d.buyerTenantId || 'node-vidarbha-pack';
+    const buyerName = d.buyerName || tenantNameById.get(buyerTenantId) || 'Buyer Factory';
+    const supplierTenantId =
+      d.supplierTenantId || listingTenantById.get(d.listingId) || 'node-mahalaxmi-bearing';
+    const deliveryOtp = d.deliveryOtp || generateDistinctOtp(d.gatePassOtp, d.id);
+    const pickupVerified = d.pickupCodeVerified ? 1 : 0;
+    const deliveryVerified = d.deliveryCodeVerified ? 1 : 0;
+    const pickupVerifiedAt = pickupVerified ? nowIso : null;
+    const deliveryVerifiedAt = deliveryVerified ? nowIso : null;
+    const deliveredAt = d.status === 'delivered_line_restarted' ? nowIso : null;
+
     insertDispatch.run(
       d.id,
       d.listingId,
-      'node-vidarbha-pack',
-      listingTenantById.get(d.listingId) || 'node-mahalaxmi-bearing',
+      buyerTenantId,
+      null,
+      buyerName,
+      supplierTenantId,
       d.partName,
       d.sku,
       d.fromNodeName,
@@ -330,12 +375,74 @@ function seedCoreData(db) {
       d.quantity,
       d.deliveryMode,
       d.gatePassOtp,
+      deliveryOtp,
+      pickupVerified,
+      pickupVerifiedAt,
+      pickupVerified ? d.pickupVerifiedBy || d.fromNodeName : null,
+      deliveryVerified,
+      deliveryVerifiedAt,
+      deliveryVerified ? d.deliveryVerifiedBy || buyerName : null,
+      deliveredAt,
       d.status,
       d.estimatedDowntimeCostPerHrInr,
       d.hoursSaved,
       d.createdAt,
       nowIso
     );
+
+    insertDispatchEvent.run(
+      `dev-${d.id}-1`,
+      d.id,
+      'order_created',
+      'buyer',
+      buyerName,
+      `Ordered ${d.quantity}× ${d.partName} (${d.deliveryMode})`,
+      nowIso
+    );
+    if (pickupVerified) {
+      insertDispatchEvent.run(
+        `dev-${d.id}-2`,
+        d.id,
+        'pickup_code_verified',
+        'seller',
+        d.pickupVerifiedBy || d.fromNodeName,
+        `Pickup code ${d.gatePassOtp} verified at seller counter`,
+        nowIso
+      );
+    }
+    if (d.status === 'runner_dispatched' || d.status === 'delivered_line_restarted') {
+      insertDispatchEvent.run(
+        `dev-${d.id}-3`,
+        d.id,
+        'status_changed',
+        'seller',
+        d.fromNodeName,
+        'Parcel handed over and on the way',
+        nowIso
+      );
+    }
+    if (deliveryVerified) {
+      insertDispatchEvent.run(
+        `dev-${d.id}-4`,
+        d.id,
+        'delivery_code_verified',
+        'buyer',
+        d.deliveryVerifiedBy || buyerName,
+        `Delivery code ${deliveryOtp} verified on receipt`,
+        nowIso
+      );
+    }
+    if (d.status === 'delivered_line_restarted') {
+      insertDispatchEvent.run(
+        `dev-${d.id}-5`,
+        d.id,
+        'delivered_closed',
+        'system',
+        'SparePulse',
+        'Both pickup and delivery codes verified — deal closed',
+        nowIso
+      );
+    }
   }
 
   const insertUser = db.prepare(`
@@ -406,11 +513,165 @@ function backfillSeededTenantMetadata(db) {
   }
 }
 
+function generateDistinctOtp(excludeOtp, seedHint = '') {
+  if (seedHint) {
+    let hash = 0;
+    for (let i = 0; i < seedHint.length; i++) {
+      hash = (hash * 31 + seedHint.charCodeAt(i)) % 9000;
+    }
+    const candidate = String(1000 + hash);
+    if (candidate !== excludeOtp) return candidate;
+  }
+  let code = String(Math.floor(1000 + Math.random() * 9000));
+  while (code === excludeOtp) {
+    code = String(Math.floor(1000 + Math.random() * 9000));
+  }
+  return code;
+}
+
+function ensureDispatchColumns(db) {
+  const cols = new Set(
+    db.prepare('PRAGMA table_info(dispatches)').all().map((c) => c.name)
+  );
+  const additions = [
+    ['buyer_user_id', 'TEXT'],
+    ['buyer_name', 'TEXT'],
+    ['delivery_otp', "TEXT NOT NULL DEFAULT '0000'"],
+    ['pickup_code_verified', 'INTEGER NOT NULL DEFAULT 0'],
+    ['pickup_verified_at', 'TEXT'],
+    ['pickup_verified_by', 'TEXT'],
+    ['delivery_code_verified', 'INTEGER NOT NULL DEFAULT 0'],
+    ['delivery_verified_at', 'TEXT'],
+    ['delivery_verified_by', 'TEXT'],
+    ['delivered_at', 'TEXT'],
+  ];
+  for (const [name, ddl] of additions) {
+    if (!cols.has(name)) {
+      db.exec(`ALTER TABLE dispatches ADD COLUMN ${name} ${ddl};`);
+    }
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS dispatch_events (
+      id TEXT PRIMARY KEY,
+      dispatch_id TEXT NOT NULL REFERENCES dispatches(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      note TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_dispatch_events_dispatch ON dispatch_events(dispatch_id);
+  `);
+}
+
+function backfillDispatchMetadata(db) {
+  const nowIso = new Date().toISOString();
+  const rows = db.prepare('SELECT * FROM dispatches').all();
+  const tenantLookup = db.prepare('SELECT name FROM tenants WHERE id = ?');
+  const eventCountStmt = db.prepare('SELECT COUNT(*) AS c FROM dispatch_events WHERE dispatch_id = ?');
+  const insertEvent = db.prepare(`
+    INSERT INTO dispatch_events (
+      id, dispatch_id, event_type, actor_role, actor_name, note, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  for (const r of rows) {
+    let deliveryOtp = r.delivery_otp;
+    if (!deliveryOtp || deliveryOtp === '0000' || deliveryOtp === r.gate_pass_otp) {
+      deliveryOtp = generateDistinctOtp(r.gate_pass_otp, r.id);
+    }
+    let buyerName = r.buyer_name;
+    if (!buyerName && r.requester_tenant_id) {
+      const t = tenantLookup.get(r.requester_tenant_id);
+      buyerName = t?.name || 'Buyer Plant';
+    }
+    if (!buyerName) buyerName = 'Cluster Buyer';
+
+    const pickupVerified =
+      r.pickup_code_verified ||
+      r.status === 'runner_dispatched' ||
+      r.status === 'delivered_line_restarted'
+        ? 1
+        : 0;
+    const deliveryVerified =
+      r.delivery_code_verified || r.status === 'delivered_line_restarted' ? 1 : 0;
+
+    db.prepare(`
+      UPDATE dispatches
+      SET delivery_otp = ?,
+          buyer_name = ?,
+          pickup_code_verified = ?,
+          pickup_verified_at = COALESCE(pickup_verified_at, ?),
+          delivery_code_verified = ?,
+          delivery_verified_at = COALESCE(delivery_verified_at, ?),
+          delivered_at = COALESCE(delivered_at, ?)
+      WHERE id = ?
+    `).run(
+      deliveryOtp,
+      buyerName,
+      pickupVerified,
+      pickupVerified ? r.updated_at || nowIso : null,
+      deliveryVerified,
+      deliveryVerified ? r.updated_at || nowIso : null,
+      r.status === 'delivered_line_restarted' ? r.updated_at || nowIso : null,
+      r.id
+    );
+
+    const existingEvents = Number(eventCountStmt.get(r.id)?.c || 0);
+    if (existingEvents === 0) {
+      insertEvent.run(
+        `dev-${r.id}-init`,
+        r.id,
+        'order_created',
+        'buyer',
+        buyerName,
+        `Ordered ${r.quantity}× ${r.part_name} (${r.delivery_mode})`,
+        r.updated_at || nowIso
+      );
+      if (pickupVerified) {
+        insertEvent.run(
+          `dev-${r.id}-pickup`,
+          r.id,
+          'pickup_code_verified',
+          'seller',
+          r.from_node_name,
+          `Pickup code ${r.gate_pass_otp} verified`,
+          r.updated_at || nowIso
+        );
+      }
+      if (deliveryVerified) {
+        insertEvent.run(
+          `dev-${r.id}-delivery`,
+          r.id,
+          'delivery_code_verified',
+          'buyer',
+          buyerName,
+          `Delivery code ${deliveryOtp} verified`,
+          r.updated_at || nowIso
+        );
+      }
+      if (r.status === 'delivered_line_restarted') {
+        insertEvent.run(
+          `dev-${r.id}-closed`,
+          r.id,
+          'delivered_closed',
+          'system',
+          'SparePulse',
+          'Both codes verified — deal closed',
+          r.updated_at || nowIso
+        );
+      }
+    }
+  }
+}
+
 function ensureSeeded(db) {
   ensureTenantColumns(db);
+  ensureDispatchColumns(db);
   const row = db.prepare('SELECT COUNT(*) AS count FROM tenants').get();
   if (row && Number(row.count) > 0) {
     backfillSeededTenantMetadata(db);
+    backfillDispatchMetadata(db);
     return;
   }
   runInTransaction(db, () => seedCoreData(db));
@@ -420,6 +681,7 @@ export function resetDatabaseToSeed(db) {
   return runInTransaction(db, () => {
     db.exec(`
       DELETE FROM pings;
+      DELETE FROM dispatch_events;
       DELETE FROM dispatches;
       DELETE FROM listings;
       DELETE FROM audit_events;
@@ -533,10 +795,35 @@ export function mapPingRow(r) {
   return obj;
 }
 
-export function mapDispatchRow(r) {
+function mapDispatchEventRow(r) {
+  return {
+    id: r.id,
+    dispatchId: r.dispatch_id,
+    eventType: r.event_type,
+    actorRole: r.actor_role,
+    actorName: r.actor_name,
+    note: r.note,
+    createdAt: r.created_at,
+  };
+}
+
+function recordDispatchEvent(db, dispatchId, eventType, actorRole, actorName, note, createdAt = new Date().toISOString()) {
+  const id = `dev-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+  db.prepare(`
+    INSERT INTO dispatch_events (
+      id, dispatch_id, event_type, actor_role, actor_name, note, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(id, dispatchId, eventType, actorRole, actorName, note, createdAt);
+}
+
+export function mapDispatchRow(r, history = []) {
   return {
     id: r.id,
     listingId: r.listing_id,
+    buyerTenantId: r.requester_tenant_id || null,
+    buyerUserId: r.buyer_user_id || null,
+    buyerName: r.buyer_name || 'Buyer Plant',
+    supplierTenantId: r.supplier_tenant_id,
     partName: r.part_name,
     sku: r.sku,
     fromNodeName: r.from_node_name,
@@ -546,11 +833,37 @@ export function mapDispatchRow(r) {
     quantity: Number(r.quantity),
     deliveryMode: r.delivery_mode,
     gatePassOtp: r.gate_pass_otp,
+    deliveryOtp: r.delivery_otp || generateDistinctOtp(r.gate_pass_otp, r.id),
+    pickupCodeVerified: Boolean(r.pickup_code_verified),
+    pickupVerifiedAt: r.pickup_verified_at || null,
+    pickupVerifiedBy: r.pickup_verified_by || null,
+    deliveryCodeVerified: Boolean(r.delivery_code_verified),
+    deliveryVerifiedAt: r.delivery_verified_at || null,
+    deliveryVerifiedBy: r.delivery_verified_by || null,
+    deliveredAt: r.delivered_at || null,
     status: r.status,
     createdAt: r.created_at,
     estimatedDowntimeCostPerHrInr: Number(r.estimated_downtime_cost_per_hr_inr),
     hoursSaved: Number(r.hours_saved),
+    history,
   };
+}
+
+function loadDispatchHistoryMap(db, dispatchIds) {
+  const map = new Map();
+  if (!dispatchIds.length) return map;
+  const placeholders = dispatchIds.map(() => '?').join(',');
+  const rows = db
+    .prepare(
+      `SELECT * FROM dispatch_events WHERE dispatch_id IN (${placeholders}) ORDER BY rowid ASC`
+    )
+    .all(...dispatchIds);
+  for (const r of rows) {
+    const arr = map.get(r.dispatch_id) || [];
+    arr.push(mapDispatchEventRow(r));
+    map.set(r.dispatch_id, arr);
+  }
+  return map;
 }
 
 export function mapUserRow(r) {
@@ -617,10 +930,14 @@ export function listDispatchesForUser(db, user) {
       ? db.prepare('SELECT * FROM dispatches ORDER BY rowid DESC').all()
       : db
           .prepare(
-            'SELECT * FROM dispatches WHERE supplier_tenant_id = ? OR requester_tenant_id = ? ORDER BY rowid DESC'
+            'SELECT * FROM dispatches WHERE supplier_tenant_id = ? OR requester_tenant_id = ? OR buyer_user_id = ? ORDER BY rowid DESC'
           )
-          .all(user.tenantId, user.tenantId);
-  return rows.map(mapDispatchRow);
+          .all(user.tenantId, user.tenantId, user.id);
+  const historyMap = loadDispatchHistoryMap(
+    db,
+    rows.map((r) => r.id)
+  );
+  return rows.map((r) => mapDispatchRow(r, historyMap.get(r.id) || []));
 }
 
 export function getStateSnapshot(db, user) {
@@ -1114,6 +1431,8 @@ export function createDispatchOrder(
     }
 
     const otp = String(Math.floor(1000 + Math.random() * 9000));
+    const deliveryOtp = generateDistinctOtp(otp);
+    const buyerName = user.tenantName || user.name || 'Buyer Plant';
     const etaOffset =
       deliveryMode === 'Hyperlocal Porter Van'
         ? 6
@@ -1125,15 +1444,19 @@ export function createDispatchOrder(
 
     db.prepare(`
       INSERT INTO dispatches (
-        id, listing_id, requester_tenant_id, supplier_tenant_id, part_name, sku,
-        from_node_name, from_plot, distance_km, eta_minutes, quantity, delivery_mode,
-        gate_pass_otp, status, estimated_downtime_cost_per_hr_inr, hours_saved,
+        id, listing_id, requester_tenant_id, buyer_user_id, buyer_name, supplier_tenant_id,
+        part_name, sku, from_node_name, from_plot, distance_km, eta_minutes, quantity,
+        delivery_mode, gate_pass_otp, delivery_otp,
+        pickup_code_verified, delivery_code_verified,
+        status, estimated_downtime_cost_per_hr_inr, hours_saved,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed_on_shelf', ?, 16, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'confirmed_on_shelf', ?, 16, ?, ?)
     `).run(
       id,
       listing.id,
       user.tenantId,
+      user.id,
+      buyerName,
       node.id,
       listing.part_name,
       listing.normalized_sku || 'CUSTOM',
@@ -1144,13 +1467,25 @@ export function createDispatchOrder(
       qty,
       deliveryMode,
       otp,
+      deliveryOtp,
       Math.max(0, Number(downtimeCostPerHr) || 40000),
       createdLabel,
       nowIso
     );
 
+    recordDispatchEvent(
+      db,
+      id,
+      'order_created',
+      user.role === 'admin' ? 'admin' : 'buyer',
+      buyerName,
+      `Ordered ${qty}× ${listing.part_name} (${deliveryMode})`,
+      nowIso
+    );
+
     const dispatchRow = db.prepare('SELECT * FROM dispatches WHERE id = ?').get(id);
     const updatedListingRow = db.prepare('SELECT * FROM listings WHERE id = ?').get(listing.id);
+    const historyMap = loadDispatchHistoryMap(db, [id]);
     const event = recordEvent(
       db,
       'dispatch_created',
@@ -1160,10 +1495,114 @@ export function createDispatchOrder(
     );
 
     return {
-      dispatch: mapDispatchRow(dispatchRow),
+      dispatch: mapDispatchRow(dispatchRow, historyMap.get(id) || []),
       listing: mapListingRow(updatedListingRow),
       event,
     };
+  });
+}
+
+export function verifyDispatchCode(db, user, dispatchId, { codeType, code }) {
+  return runInTransaction(db, () => {
+    const existing = db.prepare('SELECT * FROM dispatches WHERE id = ?').get(dispatchId);
+    if (!existing) {
+      throw new HttpError(404, 'NOT_FOUND', 'Dispatch order not found.');
+    }
+    if (codeType !== 'pickup' && codeType !== 'delivery') {
+      throw new HttpError(400, 'BAD_REQUEST', 'codeType must be "pickup" or "delivery".');
+    }
+
+    const cleanCode = String(code || '').trim();
+    if (!/^\d{4}$/.test(cleanCode)) {
+      throw new HttpError(400, 'INVALID_CODE_FORMAT', 'Please enter a valid 4-digit code.');
+    }
+
+    const isSeller = Boolean(user.tenantId && existing.supplier_tenant_id === user.tenantId);
+    const isBuyer = Boolean(
+      (user.tenantId && existing.requester_tenant_id === user.tenantId) ||
+        (existing.buyer_user_id && existing.buyer_user_id === user.id)
+    );
+    const isAdmin = user.role === 'admin';
+
+    if (codeType === 'pickup' && !isSeller && !isAdmin) {
+      throw new HttpError(
+        403,
+        'FORBIDDEN',
+        'Only the Seller (or Cluster Admin) can verify the Pickup Code.'
+      );
+    }
+    if (codeType === 'delivery' && !isBuyer && !isAdmin) {
+      throw new HttpError(
+        403,
+        'FORBIDDEN',
+        'Only the Buyer (or Cluster Admin) can verify the Delivery Code.'
+      );
+    }
+
+    const expected = codeType === 'pickup' ? existing.gate_pass_otp : existing.delivery_otp;
+    if (cleanCode !== expected) {
+      throw new HttpError(
+        400,
+        codeType === 'pickup' ? 'INVALID_PICKUP_CODE' : 'INVALID_DELIVERY_CODE',
+        codeType === 'pickup'
+          ? 'Incorrect 4-digit Pickup Code. Ask the buyer/runner for the pickup code.'
+          : 'Incorrect 4-digit Delivery Code. Ask the buyer to confirm their delivery code.'
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    const actorRole = isAdmin ? 'admin' : codeType === 'pickup' ? 'seller' : 'buyer';
+    const actorName = user.tenantName || user.name || actorRole;
+
+    if (codeType === 'pickup') {
+      db.prepare(`
+        UPDATE dispatches
+        SET pickup_code_verified = 1,
+            pickup_verified_at = ?,
+            pickup_verified_by = ?,
+            updated_at = ?
+        WHERE id = ?
+      `).run(nowIso, actorName, nowIso, dispatchId);
+      recordDispatchEvent(
+        db,
+        dispatchId,
+        'pickup_code_verified',
+        actorRole,
+        actorName,
+        `Pickup code ${cleanCode} verified at seller counter`,
+        nowIso
+      );
+    } else {
+      db.prepare(`
+        UPDATE dispatches
+        SET delivery_code_verified = 1,
+            delivery_verified_at = ?,
+            delivery_verified_by = ?,
+            updated_at = ?
+        WHERE id = ?
+      `).run(nowIso, actorName, nowIso, dispatchId);
+      recordDispatchEvent(
+        db,
+        dispatchId,
+        'delivery_code_verified',
+        actorRole,
+        actorName,
+        `Delivery code ${cleanCode} verified at buyer gate`,
+        nowIso
+      );
+    }
+
+    const updated = db.prepare('SELECT * FROM dispatches WHERE id = ?').get(dispatchId);
+    const historyMap = loadDispatchHistoryMap(db, [dispatchId]);
+    const event = recordEvent(
+      db,
+      codeType === 'pickup' ? 'dispatch_pickup_verified' : 'dispatch_delivery_verified',
+      dispatchId,
+      codeType === 'pickup' ? existing.supplier_tenant_id : existing.requester_tenant_id,
+      `Dispatch ${dispatchId} ${codeType} code verified by ${actorName}`
+    );
+
+    return { dispatch: mapDispatchRow(updated, historyMap.get(dispatchId) || []), event };
   });
 }
 
@@ -1175,7 +1614,8 @@ export function advanceDispatchOrder(db, user, dispatchId) {
     }
     const isParty =
       existing.supplier_tenant_id === user.tenantId ||
-      existing.requester_tenant_id === user.tenantId;
+      existing.requester_tenant_id === user.tenantId ||
+      (existing.buyer_user_id && existing.buyer_user_id === user.id);
     if (user.role !== 'admin' && !isParty) {
       throw new HttpError(
         403,
@@ -1185,16 +1625,60 @@ export function advanceDispatchOrder(db, user, dispatchId) {
     }
     const idx = DISPATCH_SEQUENCE.indexOf(existing.status);
     if (idx === -1 || idx >= DISPATCH_SEQUENCE.length - 1) {
-      return { dispatch: mapDispatchRow(existing), event: null };
+      const historyMap = loadDispatchHistoryMap(db, [dispatchId]);
+      return { dispatch: mapDispatchRow(existing, historyMap.get(dispatchId) || []), event: null };
     }
     const nextStatus = DISPATCH_SEQUENCE[idx + 1];
+
+    // Enforce dual 4-digit code gate before closing delivery
+    if (nextStatus === 'delivered_line_restarted') {
+      const pickupOk = Boolean(existing.pickup_code_verified);
+      const deliveryOk = Boolean(existing.delivery_code_verified);
+      if (!pickupOk || !deliveryOk) {
+        const missing = [
+          !pickupOk ? 'Pickup Code (Seller)' : null,
+          !deliveryOk ? 'Delivery Code (Buyer)' : null,
+        ].filter(Boolean);
+        throw new HttpError(
+          400,
+          'BOTH_CODES_REQUIRED',
+          `Cannot mark delivered until both 4-digit codes are verified. Missing: ${missing.join(' & ')}.`,
+          { pickupCodeVerified: pickupOk, deliveryCodeVerified: deliveryOk }
+        );
+      }
+    }
+
     const nowIso = new Date().toISOString();
-    db.prepare('UPDATE dispatches SET status = ?, updated_at = ? WHERE id = ?').run(
-      nextStatus,
-      nowIso,
-      dispatchId
+    const actorRole =
+      user.role === 'admin'
+        ? 'admin'
+        : existing.supplier_tenant_id === user.tenantId
+          ? 'seller'
+          : 'buyer';
+    const actorName = user.tenantName || user.name || actorRole;
+
+    db.prepare(`
+      UPDATE dispatches
+      SET status = ?,
+          delivered_at = CASE WHEN ? = 'delivered_line_restarted' THEN ? ELSE delivered_at END,
+          updated_at = ?
+      WHERE id = ?
+    `).run(nextStatus, nextStatus, nowIso, nowIso, dispatchId);
+
+    recordDispatchEvent(
+      db,
+      dispatchId,
+      nextStatus === 'delivered_line_restarted' ? 'delivered_closed' : 'status_changed',
+      actorRole,
+      actorName,
+      nextStatus === 'delivered_line_restarted'
+        ? 'Both pickup and delivery codes verified — deal closed & delivered'
+        : `Status moved to ${nextStatus}`,
+      nowIso
     );
+
     const updated = db.prepare('SELECT * FROM dispatches WHERE id = ?').get(dispatchId);
+    const historyMap = loadDispatchHistoryMap(db, [dispatchId]);
     const event = recordEvent(
       db,
       'dispatch_advanced',
@@ -1202,6 +1686,6 @@ export function advanceDispatchOrder(db, user, dispatchId) {
       existing.supplier_tenant_id,
       `Dispatch ${dispatchId} -> ${nextStatus}`
     );
-    return { dispatch: mapDispatchRow(updated), event };
+    return { dispatch: mapDispatchRow(updated, historyMap.get(dispatchId) || []), event };
   });
 }

@@ -33,6 +33,7 @@ import {
   resetDatabaseToSeed,
   respondToPing,
   updateListingWithVersionCheck,
+  verifyDispatchCode,
 } from './db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -544,6 +545,26 @@ export function createSparePulseServer(options = {}) {
         return sendJson(res, 201, {
           dispatch: result.dispatch,
           listing: result.listing,
+          seq: result.event.seq,
+        });
+      }
+
+      const dispatchVerifyMatch = pathname.match(/^\/api\/dispatches\/([^/]+)\/verify-code$/);
+      if (method === 'POST' && dispatchVerifyMatch) {
+        const { user } = requireAuth(db, req);
+        const body = await readJsonBody(req);
+        const result = verifyDispatchCode(
+          db,
+          user,
+          decodeURIComponent(dispatchVerifyMatch[1]),
+          {
+            codeType: body.codeType,
+            code: body.code,
+          }
+        );
+        broadcastEvent(result.event);
+        return sendJson(res, 200, {
+          dispatch: result.dispatch,
           seq: result.event.seq,
         });
       }
