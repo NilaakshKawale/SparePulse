@@ -1,4 +1,9 @@
-import type { IndustrialNode, MatchResult, SparePartListing } from '../types/spare';
+import type {
+  IndustrialNode,
+  MatchDetail,
+  MatchResult,
+  SparePartListing,
+} from '../types/spare';
 
 /**
  * Normalize a SKU / part number by uppercasing, fixing common OCR confusions
@@ -35,24 +40,79 @@ const SYNONYM_MAP: Record<string, string[]> = {
   ss: ['stainless steel', 'ss304', 'ss316', 'stainless'],
 };
 
-const UNIT_EQUIVALENTS: Array<[RegExp, string[]]> = [
-  [/\b(2\s*(?:inch|in|")|50\s*mm|dn\s*50)\b/gi, ['2inch', '50mm', 'dn50']],
-  [/\b(1\.5\s*(?:inch|in|")|40\s*mm|dn\s*40)\b/gi, ['1.5inch', '40mm', 'dn40']],
-  [/\b(1\s*(?:inch|in|")|25\s*mm|dn\s*25)\b/gi, ['1inch', '25mm', 'dn25']],
-  [/\b(0\.5\s*(?:inch|in|")|1\/2\s*(?:inch|in|")|15\s*mm|dn\s*15)\b/gi, ['0.5inch', '15mm', 'dn15']],
-  [/\b(3\/4\s*(?:inch|in|")|20\s*mm|dn\s*20)\b/gi, ['0.75inch', '20mm', 'dn20']],
+interface UnitAliasGroup {
+  key: string;
+  label: string;
+  regex: RegExp;
+}
+
+const UNIT_ALIAS_GROUPS: UnitAliasGroup[] = [
+  {
+    key: 'dn100',
+    label: '4" = 100mm / DN100',
+    regex: /(?<![.\d/])(?:4\s*(?:inch|in|"(?!\w))|100\s*mm\b|dn\s*100\b)/i,
+  },
+  {
+    key: 'dn80',
+    label: '3" = 80mm / DN80',
+    regex: /(?<![.\d/])(?:3\s*(?:inch|in|"(?!\w))|80\s*mm\b|dn\s*80\b)/i,
+  },
+  {
+    key: 'dn65',
+    label: '2.5" = 65mm / DN65',
+    regex: /(?<![.\d/])(?:2\.5\s*(?:inch|in|"(?!\w))|65\s*mm\b|dn\s*65\b)/i,
+  },
+  {
+    key: 'dn50',
+    label: '2" = 50mm / DN50',
+    regex: /(?<![.\d/])(?:2\s*(?:inch|in|"(?!\w))|50\s*mm\b|dn\s*50\b)/i,
+  },
+  {
+    key: 'dn40',
+    label: '1.5" = 40mm / DN40',
+    regex: /(?<![.\d/])(?:1\.5\s*(?:inch|in|"(?!\w))|40\s*mm\b|dn\s*40\b)/i,
+  },
+  {
+    key: 'dn25',
+    label: '1" = 25mm / DN25',
+    regex: /(?<![.\d/])(?:1\s*(?:inch|in|"(?!\w))|25\s*mm\b|dn\s*25\b)/i,
+  },
+  {
+    key: 'dn20',
+    label: '3/4" = 20mm / DN20',
+    regex: /(?<![.\d/])(?:(?:3\/4|0\.75)\s*(?:inch|in|"(?!\w))|20\s*mm\b|dn\s*20\b)/i,
+  },
+  {
+    key: 'dn15',
+    label: '1/2" = 15mm / DN15',
+    regex: /(?<![.\d/])(?:(?:1\/2|0\.5)\s*(?:inch|in|"(?!\w))|15\s*mm\b|dn\s*15\b)/i,
+  },
 ];
 
-function expandQueryTokens(text: string): { tokens: string[]; unitTokens: string[] } {
-  const lower = text.toLowerCase();
-  const unitTokens: string[] = [];
+interface MatchedUnit {
+  key: string;
+  label: string;
+  rawMatch: string;
+}
 
-  for (const [regex, equivalents] of UNIT_EQUIVALENTS) {
-    if (regex.test(lower)) {
-      unitTokens.push(...equivalents);
+function extractMatchedUnits(text: string): MatchedUnit[] {
+  const found: MatchedUnit[] = [];
+  for (const group of UNIT_ALIAS_GROUPS) {
+    const m = group.regex.exec(text);
+    if (m) {
+      found.push({
+        key: group.key,
+        label: group.label,
+        rawMatch: m[0].trim(),
+      });
     }
-    regex.lastIndex = 0;
   }
+  return found;
+}
+
+function expandQueryTokens(text: string): { tokens: string[]; units: MatchedUnit[] } {
+  const lower = text.toLowerCase();
+  const units = extractMatchedUnits(text);
 
   const rawTokens = lower
     .replace(/[^a-z0-9.]+/g, ' ')
@@ -72,7 +132,7 @@ function expandQueryTokens(text: string): { tokens: string[]; unitTokens: string
     }
   }
 
-  return { tokens: Array.from(expanded), unitTokens: Array.from(new Set(unitTokens)) };
+  return { tokens: Array.from(expanded), units };
 }
 
 function levenshtein(a: string, b: string): number {
@@ -128,7 +188,7 @@ export function matchSpareParts(
 ): MatchResult[] {
   const trimmed = query.trim();
   const normQuerySku = normalizeOcrSku(trimmed);
-  const { tokens: qTokens, unitTokens: qUnits } = expandQueryTokens(trimmed);
+  const { tokens: qTokens, units: qUnits } = expandQueryTokens(trimmed);
 
   const results: MatchResult[] = [];
 
@@ -146,6 +206,7 @@ export function matchSpareParts(
         confidence: 100,
         matchType: 'exact_sku',
         matchReasons: ['All local stock'],
+        matchDetails: [{ kind: 'all_stock' }],
         trustScore,
         compositeScore: trustScore * 0.4 + Math.max(0, 100 - node.etaMinutes * 1.5) * 0.6,
       });
@@ -154,6 +215,7 @@ export function matchSpareParts(
 
     const normListingSku = normalizeOcrSku(listing.normalizedSku || listing.rawSku || '');
     const reasons: string[] = [];
+    const details: MatchDetail[] = [];
     let confidence = 0;
     let matchType: MatchResult['matchType'] = 'fuzzy_text';
 
@@ -161,15 +223,25 @@ export function matchSpareParts(
     if (normListingSku && normQuerySku.length >= 3) {
       if (normListingSku === normQuerySku) {
         confidence = 99;
-        matchType =
+        const isExact = Boolean(
           listing.rawSku && listing.rawSku.toUpperCase() === trimmed.toUpperCase()
-            ? 'exact_sku'
-            : 'normalized_sku';
-        reasons.push(
-          matchType === 'exact_sku'
-            ? `Exact SKU (${listing.normalizedSku})`
-            : `Normalized SKU (${listing.rawSku || listing.rawLabel} ≈ ${trimmed})`
         );
+        matchType = isExact ? 'exact_sku' : 'normalized_sku';
+        const ocrFixed =
+          normalizeSku(trimmed) !== normQuerySku ||
+          normalizeSku(listing.rawSku || '') !== normListingSku;
+        if (isExact) {
+          reasons.push(`Exact SKU (${listing.normalizedSku})`);
+          details.push({ kind: 'exact_sku', sku: listing.rawSku || listing.normalizedSku });
+        } else {
+          reasons.push(`Normalized SKU (${listing.rawSku || listing.rawLabel} ≈ ${trimmed})`);
+          details.push({
+            kind: 'normalized_sku',
+            query: trimmed,
+            matchedSku: listing.rawSku || listing.normalizedSku,
+            ocrFixed,
+          });
+        }
       } else if (
         normListingSku.includes(normQuerySku) ||
         normQuerySku.includes(normListingSku)
@@ -177,18 +249,35 @@ export function matchSpareParts(
         confidence = 91;
         matchType = 'normalized_sku';
         reasons.push(`SKU substring match (${listing.normalizedSku})`);
+        details.push({
+          kind: 'partial_sku',
+          matchedSku: listing.rawSku || listing.normalizedSku,
+        });
       } else {
         // Check individual query tokens against listing SKU for typo/OCR tolerance
-        const skuWords = trimmed.split(/\s+/).map(normalizeOcrSku).filter((w) => w.length >= 3);
-        for (const sw of skuWords) {
+        const rawSkuWords = trimmed.split(/\s+/).filter((w) => w.length >= 3);
+        for (const rawWord of rawSkuWords) {
+          const sw = normalizeOcrSku(rawWord);
+          if (sw.length < 3) continue;
           if (sw === normListingSku) {
             confidence = Math.max(confidence, 96);
             matchType = 'normalized_sku';
+            const ocrFixed = normalizeSku(rawWord) !== sw;
             reasons.push(`Extracted SKU match (${listing.normalizedSku})`);
+            details.push({
+              kind: 'normalized_sku',
+              query: rawWord,
+              matchedSku: listing.rawSku || listing.normalizedSku,
+              ocrFixed,
+            });
           } else if (normListingSku.includes(sw) || sw.includes(normListingSku)) {
             confidence = Math.max(confidence, 86);
             matchType = 'normalized_sku';
             reasons.push(`Partial SKU (${listing.normalizedSku})`);
+            details.push({
+              kind: 'partial_sku',
+              matchedSku: listing.rawSku || listing.normalizedSku,
+            });
           } else {
             const dist = levenshtein(sw, normListingSku);
             if (dist <= 2 && Math.min(sw.length, normListingSku.length) >= 4) {
@@ -197,6 +286,12 @@ export function matchSpareParts(
                 confidence = Math.max(confidence, Math.min(89, sim + 8));
                 matchType = 'normalized_sku';
                 reasons.push(`Typo/OCR SKU match (${sw} ≈ ${listing.normalizedSku})`);
+                details.push({
+                  kind: 'normalized_sku',
+                  query: rawWord,
+                  matchedSku: listing.rawSku || listing.normalizedSku,
+                  ocrFixed: true,
+                });
               }
             }
           }
@@ -204,15 +299,28 @@ export function matchSpareParts(
       }
     }
 
-    // 2. Unit & dimension alias matching (e.g. 2 inch <-> 50mm)
+    // 2. Unit & dimension alias matching (e.g. 2" <-> 50mm, 1" <-> 25mm, 1.5" <-> 40mm)
     const combinedText = `${listing.partName} ${listing.rawLabel} ${listing.brand || ''} ${listing.category} ${listing.notes || ''}`;
-    const { tokens: lTokens, unitTokens: lUnits } = expandQueryTokens(combinedText);
+    const { tokens: lTokens, units: lUnits } = expandQueryTokens(combinedText);
 
-    const sharedUnits = qUnits.filter((u) => lUnits.includes(u));
-    if (sharedUnits.length > 0) {
+    const matchedUnitPair = qUnits
+      .map((qu) => {
+        const lu = lUnits.find((u) => u.key === qu.key);
+        return lu ? { qu, lu } : null;
+      })
+      .find((pair): pair is { qu: MatchedUnit; lu: MatchedUnit } => pair !== null);
+
+    if (matchedUnitPair) {
       confidence = Math.max(confidence, 82);
       if (matchType === 'fuzzy_text') matchType = 'alias_unit';
-      reasons.push(`Dimension alias (${sharedUnits[0]})`);
+      const { qu, lu } = matchedUnitPair;
+      reasons.push(`Dimension alias (${qu.label})`);
+      details.push({
+        kind: 'dimension_alias',
+        queryUnit: qu.rawMatch,
+        listingUnit: lu.rawMatch,
+        groupLabel: qu.label,
+      });
     }
 
     // 3. Token overlap + fuzzy word similarity
@@ -253,6 +361,10 @@ export function matchSpareParts(
         }
         if (matchedWords.length > 0 && reasons.length < 2) {
           reasons.push(`Matched: ${matchedWords.slice(0, 3).join(', ')}`);
+          details.push({
+            kind: 'synonym_or_text',
+            matchedTerms: matchedWords.slice(0, 3),
+          });
         }
       }
     }
@@ -267,6 +379,9 @@ export function matchSpareParts(
         confidence: Math.min(99, Math.round(confidence)),
         matchType,
         matchReasons: reasons.length ? reasons : ['Fuzzy description match'],
+        matchDetails: details.length
+          ? details
+          : [{ kind: 'synonym_or_text', matchedTerms: [] }],
         trustScore,
         compositeScore,
       });

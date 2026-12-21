@@ -19,6 +19,7 @@ import {
   type Language,
 } from '../i18n/translations';
 import type {
+  AuthUser,
   DataSourceType,
   IndustrialNode,
   IndustrialZone,
@@ -30,6 +31,7 @@ import { parseMessyInventory } from '../utils/messyParser';
 
 interface IngestionStudioProps {
   lang: Language;
+  currentUser: AuthUser;
   nodes: IndustrialNode[];
   onPublishListings: (newListings: SparePartListing[], newNode?: IndustrialNode) => void;
   onViewMap: (nodeId?: string) => void;
@@ -82,17 +84,23 @@ function pickMapPosition(
 
 export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   lang,
+  currentUser,
   nodes,
   onPublishListings,
   onViewMap,
 }) => {
   const t = TRANSLATIONS[lang].ingest;
+  const isAdmin = currentUser.role === 'admin';
   const [rawText, setRawText] = useState<string>(SAMPLE_MESSY_INPUTS.whatsappRegister);
   const [sourceType, setSourceType] = useState<DataSourceType>('whatsapp_note');
 
-  // Default to creating a new factory/shop when adding new inventory
-  const [storeMode, setStoreMode] = useState<'new' | 'existing'>('new');
-  const [selectedNodeId, setSelectedNodeId] = useState<string>(nodes[0]?.id || '');
+  // Admins can create new stores; tenant members publish to their own store
+  const [storeMode, setStoreMode] = useState<'new' | 'existing'>(
+    isAdmin ? 'new' : 'existing'
+  );
+  const [selectedNodeId, setSelectedNodeId] = useState<string>(
+    (!isAdmin && currentUser.tenantId) || nodes[0]?.id || ''
+  );
 
   // New factory/shop form state
   const [newStoreName, setNewStoreName] = useState('');
@@ -230,29 +238,31 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">{t.heading}</h2>
-            <p className="text-sm text-slate-600 mt-0.5">{t.subtitle}</p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t.heading}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">{t.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setStoreMode('new')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold border transition cursor-pointer ${
-                storeMode === 'new'
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                  : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
-              }`}
-            >
-              <Building2 className="h-4 w-4" />
-              {t.modeNew}
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setStoreMode('new')}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                  storeMode === 'new'
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Building2 className="h-4 w-4" />
+                {t.modeNew}
+              </button>
+            )}
 
-            <label className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer">
-              <Upload className="h-4 w-4 text-indigo-600" />
+            <label className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/70 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+              <Upload className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               {t.uploadBtn}
               <input
                 type="file"
@@ -265,46 +275,52 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         </div>
 
         {/* Step 1 & 2: New Factory/Shop (Default) OR Existing Factory/Shop */}
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3.5">
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-700">{t.step1}</span>
-            <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
-              <button
-                type="button"
-                onClick={() => setStoreMode('new')}
-                className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                  storeMode === 'new'
-                    ? 'bg-white text-indigo-700 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {t.modeNew}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStoreMode('existing')}
-                className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                  storeMode === 'existing'
-                    ? 'bg-white text-indigo-700 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {t.modeExisting}
-              </button>
-            </div>
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t.step1}</span>
+            {isAdmin ? (
+              <div className="inline-flex rounded-lg bg-slate-200/80 dark:bg-slate-800 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setStoreMode('new')}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                    storeMode === 'new'
+                      ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {t.modeNew}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStoreMode('existing')}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                    storeMode === 'existing'
+                      ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {t.modeExisting}
+                </button>
+              </div>
+            ) : (
+              <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                {currentUser.tenantName || selectedNodeId}
+              </span>
+            )}
           </div>
 
           {storeMode === 'new' ? (
-            <div className="rounded-xl border border-indigo-200 bg-white p-3.5 space-y-3">
+            <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-indigo-800 flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5" />
                   {t.newStoreTitle}
                 </span>
                 <button
                   type="button"
                   onClick={handleFillSampleStore}
-                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
                 >
                   <Sparkles className="h-3 w-3" />
                   {t.fillSampleStore}
@@ -313,7 +329,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div className="sm:col-span-2 lg:col-span-1">
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {t.storeNameLabel}
                   </label>
                   <input
@@ -321,18 +337,18 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     value={newStoreName}
                     onChange={(e) => setNewStoreName(e.target.value)}
                     placeholder={t.storeNamePlaceholder}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {t.storeTypeLabel}
                   </label>
                   <select
                     value={newStoreType}
                     onChange={(e) => setNewStoreType(e.target.value as NodeType)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500"
                   >
                     <option value="Factory Store">{translateNodeType(lang, 'Factory Store')}</option>
                     <option value="Local Dealer">{translateNodeType(lang, 'Local Dealer')}</option>
@@ -341,13 +357,13 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {t.storeAreaLabel}
                   </label>
                   <select
                     value={newStoreZone}
                     onChange={(e) => handleZoneChange(e.target.value as IndustrialZone)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500"
                   >
                     <option value="Hingna MIDC">{translateZone(lang, 'Hingna MIDC')}</option>
                     <option value="MIHAN SEZ">{translateZone(lang, 'MIHAN SEZ')}</option>
@@ -356,7 +372,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {t.storePlotLabel}
                   </label>
                   <input
@@ -364,12 +380,12 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     value={newStorePlot}
                     onChange={(e) => setNewStorePlot(e.target.value)}
                     placeholder={t.storePlotPlaceholder}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-900 outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {t.storeContactLabel}
                   </label>
                   <input
@@ -377,13 +393,13 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     value={newStoreContact}
                     onChange={(e) => setNewStoreContact(e.target.value)}
                     placeholder={t.storeContactPlaceholder}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-900 outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       {t.storePhoneLabel}
                     </label>
                     <input
@@ -391,11 +407,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                       value={newStorePhone}
                       onChange={(e) => setNewStorePhone(e.target.value)}
                       placeholder={t.storePhonePlaceholder}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       {t.storeDistanceLabel}
                     </label>
                     <input
@@ -405,7 +421,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                       max="40"
                       value={newStoreDistance}
                       onChange={(e) => setNewStoreDistance(Number(e.target.value) || 1)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-indigo-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500"
                     />
                   </div>
                 </div>
@@ -415,26 +431,29 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             <div>
               <select
                 value={selectedNodeId}
+                disabled={!isAdmin}
                 onChange={(e) => setSelectedNodeId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-600 dark:disabled:text-slate-400"
               >
-                {nodes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.name} ({translateZone(lang, n.zone)})
-                  </option>
-                ))}
+                {(isAdmin ? nodes : nodes.filter((n) => n.id === currentUser.tenantId)).map(
+                  (n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.name} ({translateZone(lang, n.zone)})
+                    </option>
+                  )
+                )}
               </select>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
               {t.step2}
             </label>
             <select
               value={sourceType}
               onChange={(e) => setSourceType(e.target.value as DataSourceType)}
-              className="w-full sm:w-1/2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500"
+              className="w-full sm:w-1/2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500"
             >
               <option value="whatsapp_note">{t.sourceOptions.whatsapp_note}</option>
               <option value="spreadsheet_import">{t.sourceOptions.spreadsheet_import}</option>
@@ -446,13 +465,13 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
         {/* Sample Presets */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">{t.tryExample}</span>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.tryExample}</span>
           <button
             type="button"
             onClick={() =>
               handleLoadSample(SAMPLE_MESSY_INPUTS.whatsappRegister, 'whatsapp_note')
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-800 hover:bg-violet-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/50 px-3 py-1.5 text-xs font-semibold text-violet-800 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60 cursor-pointer"
           >
             <MessageSquare className="h-3.5 w-3.5" />
             {t.sampleWhatsapp}
@@ -462,7 +481,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             onClick={() =>
               handleLoadSample(SAMPLE_MESSY_INPUTS.excelCsv, 'spreadsheet_import')
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 text-xs font-semibold text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             {t.sampleExcel}
@@ -470,7 +489,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           <button
             type="button"
             onClick={() => handleLoadSample(SAMPLE_MESSY_INPUTS.paperOcr, 'paper_ocr')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
           >
             <FileText className="h-3.5 w-3.5" />
             {t.samplePaper}
@@ -485,16 +504,16 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             setPublishedInfo(null);
           }}
           placeholder={t.textareaPlaceholder}
-          className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3.5 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:bg-white"
+          className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/70 p-3.5 text-sm text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <span className="text-xs text-slate-500 block">
+            <span className="text-xs text-slate-500 dark:text-slate-400 block">
               {t.foundCount(activeItems.length)}
             </span>
             {storeMode === 'new' && !newStoreName.trim() && (
-              <span className="text-xs font-medium text-amber-700 block">
+              <span className="text-xs font-medium text-amber-700 dark:text-amber-400 block">
                 {t.nameRequiredHint}
               </span>
             )}
@@ -511,7 +530,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         </div>
 
         {publishedInfo && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-4 py-3 text-sm font-medium text-emerald-800 dark:text-emerald-300">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
               <span>{t.addedBanner(publishedInfo.count)}</span>
@@ -528,17 +547,17 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
       </div>
 
       {/* Simple Preview Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-900">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/70 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {t.step3Title(parsedItems.length)}
           </h3>
-          <span className="text-xs text-slate-500">{t.step3Hint}</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">{t.step3Hint}</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+            <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 text-xs uppercase border-b border-slate-200 dark:border-slate-700/80">
               <tr>
                 <th className="px-4 py-2.5">{t.cols.share}</th>
                 <th className="px-4 py-2.5">{t.cols.partName}</th>
@@ -548,31 +567,31 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 <th className="px-4 py-2.5">{t.cols.note}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {parsedItems.map((item: ParsedIngestionItem) => {
                 const included = !excludedIds.has(item.id);
                 return (
                   <tr
                     key={item.id}
-                    className={included ? 'bg-white' : 'bg-slate-50 opacity-50'}
+                    className={included ? 'bg-white dark:bg-slate-900' : 'bg-slate-50 dark:bg-slate-800/70 opacity-50'}
                   >
                     <td className="px-4 py-3">
                       <input
                         type="checkbox"
                         checked={included}
                         onChange={() => toggleItem(item.id)}
-                        className="h-4 w-4 rounded border-slate-300 cursor-pointer"
+                        className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
                       />
                     </td>
                     <td className="px-4 py-3 max-w-xs">
-                      <div className="font-semibold text-slate-900">{item.partName}</div>
+                      <div className="font-semibold text-slate-900 dark:text-slate-100">{item.partName}</div>
                       <div className="text-xs text-slate-400 truncate">
                         {t.originalPrefix} {item.rawLine}
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       {item.normalizedSku ? (
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
                           {item.normalizedSku}
                         </span>
                       ) : (
@@ -580,22 +599,22 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-slate-800">
+                      <div className="font-medium text-slate-800 dark:text-slate-200">
                         {translateCategory(lang, item.category)}
                       </div>
-                      <div className="text-xs text-slate-500">{item.binLocation}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{item.binLocation}</div>
                     </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
                       {item.isQtyApproximate ? t.about : ''}
                       {item.quantity} {t.pcs}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {item.isQtyApproximate || item.condition === 'Unverified' ? (
-                        <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-amber-800 font-medium">
+                        <span className="rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-amber-800 dark:text-amber-300 font-medium">
                           {t.buyerConfirm}
                         </span>
                       ) : (
-                        <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-emerald-800 font-medium">
+                        <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-emerald-800 dark:text-emerald-300 font-medium">
                           {t.readyToShare}
                         </span>
                       )}

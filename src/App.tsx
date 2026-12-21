@@ -1,48 +1,60 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  BarChart3,
   CheckCircle2,
   IndianRupee,
   Languages,
+  LogOut,
   Map as MapIcon,
+  Moon,
   PlusCircle,
+  RefreshCw,
   RotateCcw,
   Search,
+  Sun,
   Truck,
+  Wifi,
+  WifiOff,
   Wrench,
   X,
 } from 'lucide-react';
+import { api, ApiError } from './api/client';
+import { AuthGate } from './components/AuthGate';
+import { ClusterAnalytics } from './components/ClusterAnalytics';
 import { ClusterMapGrowth } from './components/ClusterMapGrowth';
 import { DispatchAndInbox } from './components/DispatchAndInbox';
 import { DispatchModal } from './components/DispatchModal';
 import { EmergencyFinder } from './components/EmergencyFinder';
 import { IngestionStudio } from './components/IngestionStudio';
-import {
-  SEED_DISPATCHES,
-  SEED_LISTINGS,
-  SEED_NODES,
-  SEED_PINGS,
-} from './data/seedData';
 import { TRANSLATIONS, type Language } from './i18n/translations';
 import type {
+  ApiStateSnapshot,
+  AuthUser,
+  ClusterAnalytics as ClusterAnalyticsData,
   DeliveryMode,
   DispatchOrder,
-  DispatchStatus,
   IndustrialNode,
   MatchResult,
   SparePartListing,
   StockPing,
 } from './types/spare';
 
-type TabKey = 'finder' | 'ingest' | 'dispatch' | 'growth';
+type TabKey = 'finder' | 'ingest' | 'dispatch' | 'growth' | 'analytics';
+type SyncStatus = 'connecting' | 'live' | 'offline';
+type ThemeMode = 'light' | 'dark';
 
-const STORAGE_KEY = 'sparepulse_state_v3';
 const LANG_STORAGE_KEY = 'sparepulse_lang_v1';
+const THEME_STORAGE_KEY = 'sparepulse_theme_v1';
 
-interface PersistedState {
-  nodes: IndustrialNode[];
-  listings: SparePartListing[];
-  pings: StockPing[];
-  dispatches: DispatchOrder[];
+function loadInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'light';
 }
 
 function loadInitialLang(): Language {
@@ -55,56 +67,80 @@ function loadInitialLang(): Language {
   return 'en';
 }
 
-function loadInitialState(): PersistedState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      if (
-        Array.isArray(parsed.nodes) &&
-        Array.isArray(parsed.listings) &&
-        Array.isArray(parsed.pings) &&
-        Array.isArray(parsed.dispatches)
-      ) {
-        return {
-          nodes: parsed.nodes,
-          listings: parsed.listings,
-          pings: parsed.pings,
-          dispatches: parsed.dispatches,
-        };
+export function App() {
+  const [lang, setLang] = useState<Language>(() => loadInitialLang());
+  const [theme, setTheme] = useState<ThemeMode>(() => loadInitialTheme());
+  const [authChecking, setAuthChecking] = useState(true);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('connecting');
+  const [loadingState, setLoadingState] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<TabKey>('finder');
+  const [nodes, setNodes] = useState<IndustrialNode[]>([]);
+  const [focusedNodeId, setFocusedNodeId] = useState<string | undefined>(undefined);
+  const [listings, setListings] = useState<SparePartListing[]>([]);
+  const [pings, setPings] = useState<StockPing[]>([]);
+  const [dispatches, setDispatches] = useState<DispatchOrder[]>([]);
+  const [analytics, setAnalytics] = useState<ClusterAnalyticsData | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [dispatchTarget, setDispatchTarget] = useState<MatchResult | null>(null);
+  const [toast, setToast] = useState<{
+    title: string;
+    subtitle: string;
+    variant?: 'success' | 'error';
+  } | null>(null);
+
+  const lastSeqRef = useRef<number>(0);
+  const t = TRANSLATIONS[lang];
+
+  const applySnapshot = useCallback((snapshot: ApiStateSnapshot) => {
+    setNodes(snapshot.nodes);
+    setListings(snapshot.listings);
+    setPings(snapshot.pings);
+    setDispatches(snapshot.dispatches);
+    lastSeqRef.current = snapshot.lastSeq;
+  }, []);
+
+  const clearSessionState = useCallback(() => {
+    setCurrentUser(null);
+    setNodes([]);
+    setListings([]);
+    setPings([]);
+    setDispatches([]);
+    setAnalytics(null);
+    setSyncStatus('offline');
+    setLoadingState(false);
+    lastSeqRef.current = 0;
+  }, []);
+
+  const refreshAnalytics = useCallback(async () => {
+    setAnalyticsLoading(true);
+    try {
+      const data = await api.getAnalytics();
+      setAnalytics(data);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearSessionState();
+      }
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, [clearSessionState]);
+
+  const refreshState = useCallback(async () => {
+    try {
+      const [snapshot, analyticsData] = await Promise.all([
+        api.getState(),
+        api.getAnalytics().catch(() => null),
+      ]);
+      applySnapshot(snapshot);
+      if (analyticsData) setAnalytics(analyticsData);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearSessionState();
       }
     }
-  } catch {
-    // Fall back to seed data
-  }
-  return {
-    nodes: SEED_NODES,
-    listings: SEED_LISTINGS,
-    pings: SEED_PINGS,
-    dispatches: SEED_DISPATCHES,
-  };
-}
-
-const DISPATCH_SEQUENCE: DispatchStatus[] = [
-  'requested',
-  'confirmed_on_shelf',
-  'runner_dispatched',
-  'delivered_line_restarted',
-];
-
-export function App() {
-  const initial = useMemo(() => loadInitialState(), []);
-  const [lang, setLang] = useState<Language>(() => loadInitialLang());
-  const [activeTab, setActiveTab] = useState<TabKey>('finder');
-  const [nodes, setNodes] = useState<IndustrialNode[]>(initial.nodes);
-  const [focusedNodeId, setFocusedNodeId] = useState<string | undefined>(undefined);
-  const [listings, setListings] = useState<SparePartListing[]>(initial.listings);
-  const [pings, setPings] = useState<StockPing[]>(initial.pings);
-  const [dispatches, setDispatches] = useState<DispatchOrder[]>(initial.dispatches);
-  const [dispatchTarget, setDispatchTarget] = useState<MatchResult | null>(null);
-  const [toast, setToast] = useState<{ title: string; subtitle: string } | null>(null);
-
-  const t = TRANSLATIONS[lang];
+  }, [applySnapshot, clearSessionState]);
 
   useEffect(() => {
     try {
@@ -117,16 +153,98 @@ export function App() {
 
   useEffect(() => {
     try {
-      const payload: PersistedState = { nodes, listings, pings, dispatches };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       // Ignore storage quota errors
     }
-  }, [nodes, listings, pings, dispatches]);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+
+  // Check existing authenticated session on boot
+  useEffect(() => {
+    let active = true;
+    api
+      .getMe()
+      .then((res) => {
+        if (active) {
+          setLoadingState(true);
+          setSyncStatus('connecting');
+          setCurrentUser(res.user);
+        }
+      })
+      .catch(() => {
+        if (active) setCurrentUser(null);
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load authoritative state & subscribe to SSE cross-device sync once signed in
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let cancelled = false;
+
+    api
+      .getState()
+      .then((snapshot) => {
+        if (!cancelled) applySnapshot(snapshot);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          if (err instanceof ApiError && err.status === 401) {
+            clearSessionState();
+            return;
+          }
+          setToast({
+            title: t.sync.errorTitle,
+            subtitle:
+              err instanceof Error ? err.message : 'Unable to load inventory from backend.',
+            variant: 'error',
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingState(false);
+      });
+
+    api
+      .getAnalytics()
+      .then((data) => {
+        if (!cancelled) setAnalytics(data);
+      })
+      .catch(() => {
+        // Non-fatal on initial load; user can refresh in Analytics tab
+      });
+
+    const eventSource = new EventSource('/api/events', { withCredentials: true });
+    eventSource.addEventListener('connected', () => {
+      if (!cancelled) setSyncStatus('live');
+    });
+    eventSource.addEventListener('state_changed', () => {
+      if (!cancelled) {
+        void refreshState();
+      }
+    });
+    eventSource.onerror = () => {
+      if (!cancelled) setSyncStatus('offline');
+    };
+
+    return () => {
+      cancelled = true;
+      eventSource.close();
+    };
+  }, [currentUser, applySnapshot, clearSessionState, refreshState, t.sync.errorTitle]);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 4500);
+    const timer = window.setTimeout(() => setToast(null), 5000);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -154,26 +272,33 @@ export function App() {
     [dispatches]
   );
 
-  const handlePingListing = (result: MatchResult) => {
-    const newPing: StockPing = {
-      id: `ping-${Date.now()}`,
-      listingId: result.listing.id,
-      partName: result.listing.partName,
-      sku: result.listing.normalizedSku || result.listing.rawSku || 'TEXT-MATCH',
-      nodeName: result.node.name,
-      nodePhone: result.node.phone,
-      requestedQty: 1,
-      status: 'pending_reply',
-      createdAt: lang === 'mr' ? 'आत्ताच' : 'Just now',
-    };
-    setPings((prev) => [newPing, ...prev]);
+  const showError = (err: unknown, fallback: string) => {
+    if (err instanceof ApiError && err.status === 401) {
+      clearSessionState();
+      return;
+    }
     setToast({
-      title: t.toasts.pingSentTitle(result.node.name),
-      subtitle: t.toasts.pingSentSub(result.node.contactPerson, result.node.avgConfirmMins),
+      title: fallback,
+      subtitle: err instanceof Error ? err.message : 'Please try again.',
+      variant: 'error',
     });
   };
 
-  const handleConfirmDispatch = ({
+  const handlePingListing = async (result: MatchResult) => {
+    try {
+      const res = await api.createPing(result.listing.id, 1, lang);
+      setPings((prev) => [res.ping, ...prev.filter((p) => p.id !== res.ping.id)]);
+      setToast({
+        title: t.toasts.pingSentTitle(res.node.name),
+        subtitle: t.toasts.pingSentSub(res.node.contactPerson, res.node.avgConfirmMins),
+        variant: 'success',
+      });
+    } catch (err) {
+      showError(err, 'Could not send availability check');
+    }
+  };
+
+  const handleConfirmDispatch = async ({
     match,
     quantity,
     deliveryMode,
@@ -184,130 +309,143 @@ export function App() {
     deliveryMode: DeliveryMode;
     downtimeCostPerHr: number;
   }) => {
-    const otp = String(Math.floor(1000 + Math.random() * 9000));
-    const etaOffset =
-      deliveryMode === 'Hyperlocal Porter Van'
-        ? 6
-        : deliveryMode === 'Dealer Express'
-          ? 4
-          : 0;
-    const newOrder: DispatchOrder = {
-      id: `DSP-${Math.floor(5000 + Math.random() * 4999)}`,
-      listingId: match.listing.id,
-      partName: match.listing.partName,
-      sku: match.listing.normalizedSku || 'CUSTOM',
-      fromNodeName: match.node.name,
-      fromPlot: match.node.plot,
-      distanceKm: match.node.distanceKm,
-      etaMinutes: match.node.etaMinutes + etaOffset,
-      quantity,
-      deliveryMode,
-      gatePassOtp: otp,
-      status: 'confirmed_on_shelf',
-      createdAt: lang === 'mr' ? 'आत्ताच' : 'Just now',
-      estimatedDowntimeCostPerHrInr: downtimeCostPerHr,
-      hoursSaved: 16,
-    };
-
-    setDispatches((prev) => [newOrder, ...prev]);
-    setDispatchTarget(null);
-    setActiveTab('dispatch');
-    setToast({
-      title: t.toasts.dispatchTitle(otp),
-      subtitle: t.toasts.dispatchSub(newOrder.etaMinutes, match.node.name),
-    });
-  };
-
-  const handleAdvanceDispatch = (id: string) => {
-    setDispatches((prev) =>
-      prev.map((d) => {
-        if (d.id !== id) return d;
-        const idx = DISPATCH_SEQUENCE.indexOf(d.status);
-        const nextStatus =
-          idx >= 0 && idx < DISPATCH_SEQUENCE.length - 1
-            ? DISPATCH_SEQUENCE[idx + 1]
-            : d.status;
-        return { ...d, status: nextStatus };
-      })
-    );
-  };
-
-  const handleRespondPing = (id: string, confirmed: boolean) => {
-    const targetPing = pings.find((p) => p.id === id);
-    setPings((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        return confirmed
-          ? {
-              ...p,
-              status: 'confirmed_held',
-              holdExpiresInMins: 45,
-              replyNote:
-                lang === 'mr'
-                  ? 'शेल्फवर तपासले — ४५ मिनिटांसाठी काउंटरवर बाजूला ठेवले आहे.'
-                  : 'Checked on shelf — keeping it aside at the counter for 45 mins.',
-            }
-          : {
-              ...p,
-              status: 'out_of_stock',
-              replyNote:
-                lang === 'mr'
-                  ? 'माफ करा, आत्ताच संपले — स्टॉक नाही म्हणून नोंदवले.'
-                  : 'Sorry, just finished — marked out of stock.',
-            };
-      })
-    );
-
-    if (targetPing) {
+    try {
+      const res = await api.createDispatch({
+        listingId: match.listing.id,
+        quantity,
+        deliveryMode,
+        downtimeCostPerHr,
+        lang,
+      });
+      setDispatches((prev) => [
+        res.dispatch,
+        ...prev.filter((d) => d.id !== res.dispatch.id),
+      ]);
       setListings((prev) =>
-        prev.map((l) => {
-          if (l.id !== targetPing.listingId) return l;
-          return confirmed
-            ? {
-                ...l,
-                dataSource: 'live_verified',
-                isQtyApproximate: false,
-                lastUpdatedLabel: lang === 'mr' ? 'आत्ताच तपासलेले' : 'Checked just now',
-                hoursSinceConfirmed: 0,
-              }
-            : {
-                ...l,
-                quantity: 0,
-                lastUpdatedLabel: lang === 'mr' ? 'स्टॉक संपला' : 'Out of stock',
-                hoursSinceConfirmed: 0,
-              };
-        })
+        prev.map((l) => (l.id === res.listing.id ? res.listing : l))
       );
+      void refreshAnalytics();
+      setDispatchTarget(null);
+      setActiveTab('dispatch');
+      setToast({
+        title: t.toasts.dispatchTitle(res.dispatch.gatePassOtp),
+        subtitle: t.toasts.dispatchSub(res.dispatch.etaMinutes, match.node.name),
+        variant: 'success',
+      });
+    } catch (err) {
+      showError(
+        err,
+        err instanceof ApiError && err.status === 409
+          ? 'Stock conflict — please refresh'
+          : 'Could not arrange pickup'
+      );
+      if (err instanceof ApiError && err.status === 409) {
+        void refreshState();
+      }
     }
   };
 
-  const handlePublishListings = (
+  const handleAdvanceDispatch = async (id: string) => {
+    try {
+      const res = await api.advanceDispatch(id);
+      setDispatches((prev) =>
+        prev.map((d) => (d.id === res.dispatch.id ? res.dispatch : d))
+      );
+    } catch (err) {
+      showError(err, 'Could not update dispatch status');
+    }
+  };
+
+  const handleRespondPing = async (id: string, confirmed: boolean) => {
+    try {
+      const res = await api.respondPing(id, confirmed, lang);
+      setPings((prev) => prev.map((p) => (p.id === res.ping.id ? res.ping : p)));
+      if (res.listing) {
+        const updatedListing = res.listing;
+        setListings((prev) =>
+          prev.map((l) => (l.id === updatedListing.id ? updatedListing : l))
+        );
+      }
+    } catch (err) {
+      showError(err, 'Could not submit store reply');
+    }
+  };
+
+  const handlePublishListings = async (
     newListings: SparePartListing[],
     newNode?: IndustrialNode
   ) => {
-    if (newNode) {
-      setNodes((prev) => [...prev, newNode]);
-      setFocusedNodeId(newNode.id);
+    try {
+      const res = await api.publishBulkListings(newListings, newNode);
+      if (res.node) {
+        const created = res.node;
+        setNodes((prev) => [...prev, created]);
+        setFocusedNodeId(created.id);
+      }
+      setListings((prev) => [...res.listings, ...prev]);
+      void refreshAnalytics();
+      setToast({
+        title: t.toasts.publishedTitle(res.listings.length, res.node?.name),
+        subtitle: t.toasts.publishedSub,
+        variant: 'success',
+      });
+    } catch (err) {
+      showError(err, 'Could not publish inventory');
     }
-    setListings((prev) => [...newListings, ...prev]);
-    setToast({
-      title: t.toasts.publishedTitle(newListings.length, newNode?.name),
-      subtitle: t.toasts.publishedSub,
-    });
   };
 
-  const handleResetDemo = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setNodes(SEED_NODES);
-    setFocusedNodeId(undefined);
-    setListings(SEED_LISTINGS);
-    setPings(SEED_PINGS);
-    setDispatches(SEED_DISPATCHES);
-    setToast({
-      title: t.toasts.resetTitle,
-      subtitle: t.toasts.resetSub,
-    });
+  const handleResetDemo = async () => {
+    try {
+      const res = await api.resetDemo();
+      applySnapshot(res.state);
+      void refreshAnalytics();
+      setFocusedNodeId(undefined);
+      setToast({
+        title: t.toasts.resetTitle,
+        subtitle: t.toasts.resetSub,
+        variant: 'success',
+      });
+    } catch (err) {
+      showError(err, 'Could not reset demo data');
+    }
   };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // Ignore logout network error and clear client state
+    }
+    clearSessionState();
+    setActiveTab('finder');
+  };
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center transition-colors">
+        <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm font-medium text-slate-600 dark:text-slate-300 shadow-xs">
+          <RefreshCw className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+          {t.sync.syncing}
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <AuthGate
+        lang={lang}
+        onChangeLang={setLang}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onAuthenticated={(user) => {
+          setLoadingState(true);
+          setSyncStatus('connecting');
+          setCurrentUser(user);
+        }}
+      />
+    );
+  }
 
   const navItems: Array<{
     key: TabKey;
@@ -336,12 +474,17 @@ export function App() {
       label: t.nav.growth,
       icon: <MapIcon className="h-4 w-4" />,
     },
+    {
+      key: 'analytics',
+      label: t.nav.analytics,
+      icon: <BarChart3 className="h-4 w-4" />,
+    },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Simple, Clean Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col transition-colors">
+      {/* Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3">
@@ -349,29 +492,69 @@ export function App() {
                 <Wrench className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
-                  {t.appName}
-                </h1>
-                <p className="text-xs text-slate-500">{t.appTagline}</p>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
+                    {t.appName}
+                  </h1>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      syncStatus === 'live'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : syncStatus === 'connecting'
+                          ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                          : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300'
+                    }`}
+                  >
+                    {syncStatus === 'live' ? (
+                      <Wifi className="h-3 w-3" />
+                    ) : syncStatus === 'connecting' ? (
+                      <RefreshCw className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <WifiOff className="h-3 w-3" />
+                    )}
+                    {syncStatus === 'live'
+                      ? t.sync.live
+                      : syncStatus === 'connecting'
+                        ? t.sync.syncing
+                        : t.sync.offline}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{t.appTagline}</p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="hidden md:flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs">
-                <IndianRupee className="h-3.5 w-3.5 text-emerald-700" />
-                <span className="text-emerald-800">{t.downtimeSaved}</span>
-                <strong className="text-emerald-900">
+              <div className="hidden lg:flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs">
+                <IndianRupee className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                <span className="text-emerald-800 dark:text-emerald-300">{t.downtimeSaved}</span>
+                <strong className="text-emerald-900 dark:text-emerald-200">
                   ₹{(totalDowntimeSavedInr / 100000).toFixed(2)}L
                 </strong>
               </div>
 
+              {/* Active user/tenant pill */}
+              <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs">
+                <span className="font-semibold text-slate-800 dark:text-slate-100 max-w-[140px] truncate">
+                  {currentUser.name}
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                    currentUser.role === 'admin'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                      : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300'
+                  }`}
+                >
+                  {currentUser.role === 'admin' ? t.auth.roleAdmin : t.auth.roleMember}
+                </span>
+              </div>
+
               {/* Language Switcher: English / मराठी */}
               <div
-                className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+                className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5"
                 role="group"
                 aria-label="Language selector"
               >
-                <span className="px-2 text-slate-500 hidden sm:inline-flex items-center">
+                <span className="px-2 text-slate-500 dark:text-slate-400 hidden sm:inline-flex items-center">
                   <Languages className="h-3.5 w-3.5" />
                 </span>
                 <button
@@ -379,8 +562,8 @@ export function App() {
                   onClick={() => setLang('en')}
                   className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                     lang === 'en'
-                      ? 'bg-white text-indigo-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   English
@@ -390,27 +573,60 @@ export function App() {
                   onClick={() => setLang('mr')}
                   className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                     lang === 'mr'
-                      ? 'bg-white text-indigo-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   मराठी
                 </button>
               </div>
 
+              {/* Light / Dark Theme Toggle */}
               <button
                 type="button"
-                onClick={handleResetDemo}
-                title={t.reset}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                onClick={toggleTheme}
+                title={theme === 'dark' ? t.theme.toLight : t.theme.toDark}
+                aria-label={theme === 'dark' ? t.theme.toLight : t.theme.toDark}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                {t.reset}
+                {theme === 'dark' ? (
+                  <>
+                    <Sun className="h-3.5 w-3.5 text-amber-400" />
+                    <span className="hidden sm:inline">{t.theme.light}</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-3.5 w-3.5 text-indigo-600" />
+                    <span className="hidden sm:inline">{t.theme.dark}</span>
+                  </>
+                )}
+              </button>
+
+              {currentUser.role === 'admin' && (
+                <button
+                  type="button"
+                  onClick={handleResetDemo}
+                  title={t.reset}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {t.reset}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                title={t.signOut}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-700 dark:hover:text-red-300 hover:border-red-200 dark:hover:border-red-800 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t.signOut}</span>
               </button>
             </div>
           </div>
 
-          {/* Clear Tab Navigation */}
+          {/* Tab Navigation */}
           <nav className="flex flex-wrap items-center gap-1.5 pb-3">
             {navItems.map((item) => {
               const active = activeTab === item.key;
@@ -422,7 +638,7 @@ export function App() {
                   className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
                     active
                       ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {item.icon}
@@ -432,7 +648,7 @@ export function App() {
                       className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                         active
                           ? 'bg-white text-indigo-700'
-                          : 'bg-amber-100 text-amber-800'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
                       }`}
                     >
                       {item.badge}
@@ -447,47 +663,66 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-6">
-        {activeTab === 'finder' && (
-          <EmergencyFinder
-            lang={lang}
-            listings={listings.filter((l) => l.quantity > 0)}
-            nodes={nodes}
-            onPingListing={handlePingListing}
-            onStartDispatch={(result) => setDispatchTarget(result)}
-            pingedListingIds={pingedListingIds}
-          />
-        )}
+        {loadingState && nodes.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center text-sm text-slate-600 dark:text-slate-300">
+            <RefreshCw className="mx-auto h-6 w-6 animate-spin text-indigo-600 dark:text-indigo-400 mb-2" />
+            {t.sync.syncing}
+          </div>
+        ) : (
+          <>
+            {activeTab === 'finder' && (
+              <EmergencyFinder
+                lang={lang}
+                listings={listings.filter((l) => l.quantity > 0)}
+                nodes={nodes}
+                onPingListing={handlePingListing}
+                onStartDispatch={(result) => setDispatchTarget(result)}
+                pingedListingIds={pingedListingIds}
+              />
+            )}
 
-        {activeTab === 'ingest' && (
-          <IngestionStudio
-            lang={lang}
-            nodes={nodes}
-            onPublishListings={handlePublishListings}
-            onViewMap={(nodeId) => {
-              if (nodeId) setFocusedNodeId(nodeId);
-              setActiveTab('growth');
-            }}
-          />
-        )}
+            {activeTab === 'ingest' && (
+              <IngestionStudio
+                lang={lang}
+                currentUser={currentUser}
+                nodes={nodes}
+                onPublishListings={handlePublishListings}
+                onViewMap={(nodeId) => {
+                  if (nodeId) setFocusedNodeId(nodeId);
+                  setActiveTab('growth');
+                }}
+              />
+            )}
 
-        {activeTab === 'dispatch' && (
-          <DispatchAndInbox
-            lang={lang}
-            dispatches={dispatches}
-            pings={pings}
-            onAdvanceDispatch={handleAdvanceDispatch}
-            onRespondPing={handleRespondPing}
-          />
-        )}
+            {activeTab === 'dispatch' && (
+              <DispatchAndInbox
+                lang={lang}
+                dispatches={dispatches}
+                pings={pings}
+                onAdvanceDispatch={handleAdvanceDispatch}
+                onRespondPing={handleRespondPing}
+              />
+            )}
 
-        {activeTab === 'growth' && (
-          <ClusterMapGrowth
-            key={focusedNodeId || 'default-map'}
-            lang={lang}
-            nodes={nodes}
-            listings={listings.filter((l) => l.quantity > 0)}
-            focusedNodeId={focusedNodeId}
-          />
+            {activeTab === 'growth' && (
+              <ClusterMapGrowth
+                key={focusedNodeId || 'default-map'}
+                lang={lang}
+                nodes={nodes}
+                listings={listings.filter((l) => l.quantity > 0)}
+                focusedNodeId={focusedNodeId}
+              />
+            )}
+
+            {activeTab === 'analytics' && (
+              <ClusterAnalytics
+                lang={lang}
+                analytics={analytics}
+                loading={analyticsLoading}
+                onRefresh={() => void refreshAnalytics()}
+              />
+            )}
+          </>
         )}
       </main>
 
@@ -502,17 +737,27 @@ export function App() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-xl">
+        <div
+          className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-2xl border bg-white dark:bg-slate-900 px-4 py-3 text-slate-900 dark:text-slate-100 shadow-xl ${
+            toast.variant === 'error'
+              ? 'border-red-300 dark:border-red-800'
+              : 'border-slate-200 dark:border-slate-700'
+          }`}
+        >
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+            {toast.variant === 'error' ? (
+              <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            )}
             <div className="flex-1 min-w-0">
               <div className="text-xs font-bold">{toast.title}</div>
-              <div className="text-xs text-slate-600 mt-0.5">{toast.subtitle}</div>
+              <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{toast.subtitle}</div>
             </div>
             <button
               type="button"
               onClick={() => setToast(null)}
-              className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>

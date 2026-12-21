@@ -23,6 +23,21 @@ export interface IndustrialNode {
   type: NodeType;
   zone: IndustrialZone;
   plot: string;
+  /** Short branch identifier (e.g. HNG-J14, MIH-S8) */
+  branchCode?: string;
+  /** Factory/dealer tax registration identifier */
+  gstin?: string;
+  /** Operating shift schedule */
+  shiftHours?: string;
+  /** Recommended pickup counter / gate */
+  dispatchBay?: string;
+  /** Core spare-part capabilities */
+  capabilities?: string[];
+  /** Daily urgent order throughput capacity */
+  maxDailyOrders?: number;
+  /** Real-world geo coordinates (WGS84) */
+  geoLat?: number;
+  geoLng?: number;
   /** Approximate distance from buyer's plant (Hingna MIDC Sector J) in km */
   distanceKm: number;
   /** Estimated courier/runner travel time in minutes */
@@ -35,6 +50,52 @@ export interface IndustrialNode {
   mapX: number;
   mapY: number;
   verifiedSince: string;
+}
+
+export interface ClusterAnalytics {
+  totals: {
+    nodes: number;
+    inStockSkus: number;
+    outOfStockSkus: number;
+    totalUnits: number;
+    inventoryValueInr: number;
+    activeDispatches: number;
+    completedDispatches: number;
+    pendingPings: number;
+    downtimeSavedInr: number;
+    totalDailyCapacity: number;
+  };
+  byZone: Array<{
+    zone: IndustrialZone;
+    nodes: number;
+    skus: number;
+    units: number;
+    valueInr: number;
+    avgEtaMins: number;
+  }>;
+  byCategory: Array<{
+    category: PartCategory;
+    skus: number;
+    units: number;
+    valueInr: number;
+  }>;
+  bySource: Array<{
+    source: DataSourceType;
+    skus: number;
+    pct: number;
+  }>;
+  topNodes: Array<{
+    nodeId: string;
+    name: string;
+    branchCode: string;
+    zone: IndustrialZone;
+    type: NodeType;
+    skus: number;
+    units: number;
+    valueInr: number;
+    responseRatePct: number;
+    shiftHours: string;
+  }>;
 }
 
 export interface SparePartListing {
@@ -61,7 +122,27 @@ export interface SparePartListing {
   /** Hours since last confirmed */
   hoursSinceConfirmed: number;
   notes?: string;
+  /** Optimistic concurrency version managed by the backend datastore */
+  version?: number;
 }
+
+export type MatchDetail =
+  | { kind: 'all_stock' }
+  | { kind: 'exact_sku'; sku: string }
+  | {
+      kind: 'normalized_sku';
+      query: string;
+      matchedSku: string;
+      ocrFixed: boolean;
+    }
+  | { kind: 'partial_sku'; matchedSku: string }
+  | {
+      kind: 'dimension_alias';
+      queryUnit: string;
+      listingUnit: string;
+      groupLabel: string;
+    }
+  | { kind: 'synonym_or_text'; matchedTerms: string[] };
 
 export interface MatchResult {
   listing: SparePartListing;
@@ -69,8 +150,28 @@ export interface MatchResult {
   confidence: number; // 0 - 100
   matchType: 'exact_sku' | 'normalized_sku' | 'alias_unit' | 'fuzzy_text';
   matchReasons: string[];
+  matchDetails?: MatchDetail[];
   trustScore: number; // 0 - 100
   compositeScore: number;
+}
+
+export type UserRole = 'admin' | 'member';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  tenantId: string | null;
+  tenantName?: string | null;
+}
+
+export interface ApiStateSnapshot {
+  nodes: IndustrialNode[];
+  listings: SparePartListing[];
+  pings: StockPing[];
+  dispatches: DispatchOrder[];
+  lastSeq: number;
 }
 
 export type PingStatus =

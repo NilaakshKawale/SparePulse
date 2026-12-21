@@ -3,6 +3,7 @@ import type {
   DeliveryMode,
   DispatchStatus,
   IndustrialZone,
+  MatchDetail,
   NodeType,
   PartCategory,
   SparePartListing,
@@ -16,11 +17,78 @@ export const TRANSLATIONS = {
     appTagline: 'Find nearby factory spare parts in minutes · MIDC & MIHAN',
     downtimeSaved: 'Downtime saved:',
     reset: 'Reset',
+    signOut: 'Sign Out',
+    theme: {
+      light: 'Light',
+      dark: 'Dark',
+      toDark: 'Switch to dark theme',
+      toLight: 'Switch to light theme',
+    },
+    sync: {
+      live: 'Live Sync',
+      syncing: 'Syncing...',
+      offline: 'Reconnecting',
+      errorTitle: 'Sync issue',
+    },
+    auth: {
+      title: 'Sign in to SparePulse Network',
+      subtitle:
+        'Authenticated multi-tenant access with real-time inventory sync across factories, dealers, and repair shops.',
+      tabSignIn: 'Sign In',
+      tabRegister: 'Register Factory / Shop',
+      emailLabel: 'Work Email',
+      passwordLabel: 'Password',
+      nameLabel: 'Your Full Name',
+      storeNameLabel: 'Factory / Shop Name',
+      storeTypeLabel: 'Type',
+      storeAreaLabel: 'Industrial Area',
+      storePlotLabel: 'Plot / Shop Address',
+      storePhoneLabel: 'Phone / WhatsApp',
+      submitSignIn: 'Sign In',
+      submitRegister: 'Create Account & Join Network',
+      submitting: 'Please wait...',
+      demoTitle: 'Quick Demo Accounts (click to fill & sign in)',
+      networkStats: (nodes: number, listings: number, orders: number) =>
+        `${nodes} active nodes · ${listings} parts synced · ${orders} orders`,
+      roleAdmin: 'Cluster Admin',
+      roleMember: 'Tenant Store',
+    },
     nav: {
       finder: 'Find a Part',
       ingest: 'Share Idle Stock',
       dispatch: 'Orders & Replies',
       growth: 'Area Map & Plan',
+      analytics: 'Cluster Analytics',
+    },
+    analyticsPage: {
+      heading: 'Cluster-Wide Analytics & Capacity',
+      subtitle:
+        'Live SQL-aggregated inventory value, zone throughput, data reliability, and branch identities across MIDC & MIHAN.',
+      kpiBranches: 'Active Branches',
+      kpiSkus: 'In-Stock SKUs',
+      kpiUnits: 'total units',
+      kpiValue: 'Inventory Value',
+      kpiCapacity: 'Daily Capacity',
+      kpiOrdersPerDay: 'orders / day',
+      kpiSaved: 'Downtime Saved',
+      kpiActiveOrders: 'active orders',
+      zoneTitle: 'Zone Distribution & Avg ETA',
+      categoryTitle: 'Inventory by Category',
+      sourceTitle: 'Data Reliability Mix',
+      branchesTitle: 'Factory & Dealer Branch Directory',
+      branchesSub: 'Per-branch codes, shifts, response rate & indexed stock value',
+      cols: {
+        branch: 'Branch / Code',
+        zone: 'Zone',
+        shift: 'Shift Hours',
+        skus: 'SKUs / Units',
+        value: 'Value (₹)',
+        response: 'Reply Rate',
+      },
+      originLabel: 'Origin:',
+      useMyLocation: 'Use GPS',
+      gpsActive: 'GPS Origin',
+      gpsUnavailable: 'GPS unavailable — using selected hub.',
     },
     toasts: {
       pingSentTitle: (nodeName: string) => `Message sent to ${nodeName}`,
@@ -277,11 +345,78 @@ export const TRANSLATIONS = {
     appTagline: 'जवळच्या कारखान्यातील सुटे भाग काही मिनिटांत शोधा · MIDC आणि MIHAN',
     downtimeSaved: 'वाचलेला खर्च:',
     reset: 'रीसेट',
+    signOut: 'बाहेर पडा',
+    theme: {
+      light: 'लाइट',
+      dark: 'डार्क',
+      toDark: 'डार्क थीम चालू करा',
+      toLight: 'लाइट थीम चालू करा',
+    },
+    sync: {
+      live: 'लाइव्ह सिंक',
+      syncing: 'सिंक होत आहे...',
+      offline: 'पुन्हा जोडत आहे',
+      errorTitle: 'सिंक अडचण',
+    },
+    auth: {
+      title: 'SparePulse नेटवर्कमध्ये लॉग इन करा',
+      subtitle:
+        'कारखाने, डीलर आणि दुरुस्ती दुकानांसाठी सुरक्षित मल्टी-टेनंट प्रवेश व रिअल-टाइम स्टॉक सिंक.',
+      tabSignIn: 'लॉग इन',
+      tabRegister: 'नवीन कारखाना / दुकान नोंदणी',
+      emailLabel: 'ईमेल पत्ता',
+      passwordLabel: 'पासवर्ड',
+      nameLabel: 'तुमचे पूर्ण नाव',
+      storeNameLabel: 'कारखाना / दुकानाचे नाव',
+      storeTypeLabel: 'प्रकार',
+      storeAreaLabel: 'औद्योगिक परिसर',
+      storePlotLabel: 'प्लॉट / दुकानाचा पत्ता',
+      storePhoneLabel: 'फोन / WhatsApp',
+      submitSignIn: 'लॉग इन करा',
+      submitRegister: 'खाते तयार करा व सामील व्हा',
+      submitting: 'कृपया थांबा...',
+      demoTitle: 'झटपट डेमो खाती (लॉग इन करण्यासाठी क्लिक करा)',
+      networkStats: (nodes: number, listings: number, orders: number) =>
+        `${nodes} सक्रिय केंद्रे · ${listings} पार्ट सिंक केले · ${orders} ऑर्डर`,
+      roleAdmin: 'क्लस्टर ॲडमिन',
+      roleMember: 'स्टोअर खाते',
+    },
     nav: {
       finder: 'पार्ट शोधा',
       ingest: 'शिल्लक स्टॉक टाका',
       dispatch: 'ऑर्डर आणि उत्तरे',
       growth: 'परिसर नकाशा व योजना',
+      analytics: 'क्लस्टर विश्लेषण',
+    },
+    analyticsPage: {
+      heading: 'क्लस्टर विश्लेषण आणि क्षमता',
+      subtitle:
+        'MIDC आणि MIHAN मधील लाइव्ह स्टॉक मूल्य, क्षेत्रनिहाय क्षमता, डेटा विश्वासार्हता आणि शाखांची माहिती.',
+      kpiBranches: 'सक्रिय शाखा',
+      kpiSkus: 'उपलब्ध SKUs',
+      kpiUnits: 'एकूण नग',
+      kpiValue: 'स्टॉक मूल्य',
+      kpiCapacity: 'दैनिक क्षमता',
+      kpiOrdersPerDay: 'ऑर्डर / दिवस',
+      kpiSaved: 'वाचलेला खर्च',
+      kpiActiveOrders: 'सक्रिय ऑर्डर',
+      zoneTitle: 'परिसरानुसार स्टॉक व सरासरी वेळ',
+      categoryTitle: 'प्रकारानुसार स्टॉक',
+      sourceTitle: 'डेटा स्रोतांची विश्वासार्हता',
+      branchesTitle: 'कारखाना आणि डीलर शाखा यादी',
+      branchesSub: 'शाखा कोड, शिफ्ट वेळ, उत्तर दर आणि स्टॉक मूल्य',
+      cols: {
+        branch: 'शाखा / कोड',
+        zone: 'परिसर',
+        shift: 'शिफ्ट वेळ',
+        skus: 'SKUs / नग',
+        value: 'मूल्य (₹)',
+        response: 'उत्तर दर',
+      },
+      originLabel: 'तुमचे ठिकाण:',
+      useMyLocation: 'GPS वापरा',
+      gpsActive: 'GPS ठिकाण',
+      gpsUnavailable: 'GPS उपलब्ध नाही — निवडलेला परिसर वापरत आहोत.',
     },
     toasts: {
       pingSentTitle: (nodeName: string) => `${nodeName} यांना संदेश पाठवला`,
@@ -587,10 +722,10 @@ export function translateDataSourceBadge(
   source: DataSourceType
 ): { text: string; badgeClass: string } {
   const styles: Record<DataSourceType, string> = {
-    live_verified: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    spreadsheet_import: 'bg-blue-50 text-blue-800 border-blue-200',
-    whatsapp_note: 'bg-violet-50 text-violet-800 border-violet-200',
-    paper_ocr: 'bg-amber-50 text-amber-800 border-amber-200',
+    live_verified: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    spreadsheet_import: 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
+    whatsapp_note: 'bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800',
+    paper_ocr: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
   };
   const enText: Record<DataSourceType, string> = {
     live_verified: 'Checked today',
@@ -611,6 +746,14 @@ export function translateDataSourceBadge(
 }
 
 export function translateMatchReason(lang: Language, reason: string): string {
+  const aliasMatch = reason.match(/^Dimension alias \((.+)\)$/i);
+  if (aliasMatch && aliasMatch[1]) {
+    const label = aliasMatch[1].trim();
+    return lang === 'mr'
+      ? `समान मापाशी जुळले (${label})`
+      : `Matches equivalent size (${label})`;
+  }
+
   if (lang === 'en') {
     if (reason.startsWith('Exact SKU')) return 'Exact part number match';
     if (
@@ -620,8 +763,10 @@ export function translateMatchReason(lang: Language, reason: string): string {
     ) {
       return 'Matched even with spelling/format difference';
     }
-    if (reason.startsWith('Dimension alias')) return 'Matches equivalent size (2 inch = 50mm)';
     if (reason.startsWith('Partial SKU')) return 'Partial part number match';
+    if (reason.startsWith('Matched: ')) {
+      return `Matched terms: ${reason.slice('Matched: '.length)}`;
+    }
     return 'Matches description';
   }
 
@@ -633,7 +778,51 @@ export function translateMatchReason(lang: Language, reason: string): string {
   ) {
     return 'स्पेलिंग किंवा फॉरमॅटमध्ये फरक असूनही जुळले';
   }
-  if (reason.startsWith('Dimension alias')) return 'समान मापाशी जुळले (2 inch = 50mm)';
   if (reason.startsWith('Partial SKU')) return 'अर्ध्या पार्ट नंबरशी जुळले';
+  if (reason.startsWith('Matched: ')) {
+    return `जुळणारे शब्द: ${reason.slice('Matched: '.length)}`;
+  }
   return 'वर्णनाशी जुळते';
+}
+
+export function translateMatchDetail(lang: Language, detail: MatchDetail): string {
+  if (lang === 'en') {
+    switch (detail.kind) {
+      case 'all_stock':
+        return 'All local stock';
+      case 'exact_sku':
+        return `Exact code: ${detail.sku}`;
+      case 'normalized_sku':
+        return detail.ocrFixed
+          ? `OCR/typo fix: ${detail.query} → ${detail.matchedSku}`
+          : `Format normalized: ${detail.query} → ${detail.matchedSku}`;
+      case 'partial_sku':
+        return `Partial code: ${detail.matchedSku}`;
+      case 'dimension_alias':
+        return `Equivalent size: ${detail.queryUnit} ↔ ${detail.listingUnit} (${detail.groupLabel})`;
+      case 'synonym_or_text':
+        return detail.matchedTerms.length > 0
+          ? `Matched: ${detail.matchedTerms.join(', ')}`
+          : 'Matches description';
+    }
+  }
+
+  switch (detail.kind) {
+    case 'all_stock':
+      return 'सर्व स्थानिक स्टॉक';
+    case 'exact_sku':
+      return `तंतोतंत कोड: ${detail.sku}`;
+    case 'normalized_sku':
+      return detail.ocrFixed
+        ? `अक्षर/टायपो सुधारणा: ${detail.query} → ${detail.matchedSku}`
+        : `फॉरमॅट जुळणी: ${detail.query} → ${detail.matchedSku}`;
+    case 'partial_sku':
+      return `अर्धा कोड: ${detail.matchedSku}`;
+    case 'dimension_alias':
+      return `समान माप: ${detail.queryUnit} ↔ ${detail.listingUnit} (${detail.groupLabel})`;
+    case 'synonym_or_text':
+      return detail.matchedTerms.length > 0
+        ? `जुळले: ${detail.matchedTerms.join(', ')}`
+        : 'वर्णनाशी जुळते';
+  }
 }
