@@ -113,58 +113,73 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4 sm:p-6 transition-colors">
+    <div className="relative min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4 sm:p-6 transition-colors">
+      {/* Top-right Language & Theme Controls */}
+      <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-20 flex items-center gap-2.5">
+        <div
+          className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-md"
+          role="group"
+          aria-label="Language selector"
+        >
+          <span className="px-2 text-slate-500 dark:text-slate-400 inline-flex items-center">
+            <Languages className="h-4 w-4" />
+          </span>
+          <button
+            type="button"
+            onClick={() => onChangeLang('en')}
+            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${
+              lang === 'en'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            English
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeLang('mr')}
+            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${
+              lang === 'mr'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            मराठी
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          title={theme === 'dark' ? t.theme.toLight : t.theme.toDark}
+          aria-label={theme === 'dark' ? t.theme.toLight : t.theme.toDark}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-md transition cursor-pointer"
+        >
+          {theme === 'dark' ? (
+            <>
+              <Sun className="h-4 w-4 text-amber-400" />
+              <span>{t.theme.light}</span>
+            </>
+          ) : (
+            <>
+              <Moon className="h-4 w-4 text-indigo-600" />
+              <span>{t.theme.dark}</span>
+            </>
+          )}
+        </button>
+      </div>
+
       <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl overflow-hidden">
         {/* Left panel: Brand & Live Network Status */}
         <div className="lg:col-span-2 bg-slate-900 dark:bg-slate-950/90 text-white p-6 sm:p-8 flex flex-col justify-between gap-6 border-b lg:border-b-0 lg:border-r border-slate-800">
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500 text-white">
-                  <Wrench className="h-5 w-5" />
-                </div>
-                <div>
-                  <h1 className="text-lg font-extrabold tracking-tight">{t.appName}</h1>
-                  <p className="text-[11px] text-slate-300">MIDC · MIHAN · Butibori</p>
-                </div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500 text-white">
+                <Wrench className="h-5 w-5" />
               </div>
-              <div className="flex items-center gap-1.5">
-                <div className="inline-flex items-center rounded-lg bg-slate-800 p-0.5 text-[11px]">
-                  <span className="px-1.5 text-slate-400">
-                    <Languages className="h-3 w-3" />
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onChangeLang('en')}
-                    className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                      lang === 'en' ? 'bg-indigo-500 text-white' : 'text-slate-300'
-                    }`}
-                  >
-                    EN
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeLang('mr')}
-                    className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                      lang === 'mr' ? 'bg-indigo-500 text-white' : 'text-slate-300'
-                    }`}
-                  >
-                    मराठी
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={onToggleTheme}
-                  title={theme === 'dark' ? t.theme.toLight : t.theme.toDark}
-                  aria-label={theme === 'dark' ? t.theme.toLight : t.theme.toDark}
-                  className="inline-flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 p-1.5 text-slate-200 transition cursor-pointer"
-                >
-                  {theme === 'dark' ? (
-                    <Sun className="h-3.5 w-3.5 text-amber-400" />
-                  ) : (
-                    <Moon className="h-3.5 w-3.5 text-indigo-300" />
-                  )}
-                </button>
+              <div>
+                <h1 className="text-lg font-extrabold tracking-tight">{t.appName}</h1>
+                <p className="text-[11px] text-slate-300">MIDC · MIHAN · Butibori</p>
               </div>
             </div>
 
