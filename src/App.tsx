@@ -558,7 +558,8 @@ export function App() {
       <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col items-start gap-2">
+              <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
                 <Wrench className="h-5 w-5" />
               </div>
@@ -591,6 +592,39 @@ export function App() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">{t.appTagline}</p>
+              </div>
+            </div>
+
+              {/* Downtime Saved Pill with hover "i" definition tooltip */}
+              <div className="relative inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs">
+                <IndianRupee className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                <span className="text-emerald-800 dark:text-emerald-300">{t.downtimeSaved}</span>
+                <strong className="text-emerald-900 dark:text-emerald-200">
+                  ₹{(totalDowntimeSavedInr / 100000).toFixed(2)}L
+                </strong>
+                <div className="group relative flex items-center ml-0.5">
+                  <button
+                    type="button"
+                    aria-label={
+                      lang === 'mr'
+                        ? 'डाउनटाइम बचत म्हणजे काय?'
+                        : 'What is Downtime Saved?'
+                    }
+                    className="inline-flex h-4 w-4 items-center justify-center rounded-full text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200/70 dark:hover:bg-emerald-900/70 focus:outline-none cursor-help"
+                  >
+                    <Info className="h-3.5 w-3.5" />
+                  </button>
+                  <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150 absolute left-0 top-full mt-2 w-72 z-50 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-xl text-left">
+                    <p className="text-[11px] font-bold text-slate-900 dark:text-slate-100 mb-1">
+                      {lang === 'mr' ? 'डाउनटाइम बचत म्हणजे काय?' : 'What is Downtime Saved?'}
+                    </p>
+                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      {lang === 'mr'
+                        ? 'बाहेरून पार्ट मागवण्याऐवजी स्थानिक पातळीवर त्वरित पार्ट मिळवल्यामुळे वाचलेला अंदाजित उत्पादन तोटा. प्रत्येक ऑर्डरमधील (प्रति तास डाउनटाइम खर्च × वाचलेले तास) याची बेरीज करून ही रक्कम मोजली जाते.'
+                        : 'Estimated factory production loss avoided by sourcing urgent spare parts locally instead of waiting for outstation delivery. Calculated as the sum of (downtime cost/hr × hours saved) across your orders.'}
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -629,38 +663,6 @@ export function App() {
               )}
 
               <div className="flex flex-wrap items-center justify-end gap-2">
-              {/* Downtime Saved Pill with hover "i" definition tooltip */}
-              <div className="relative flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs">
-                <IndianRupee className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                <span className="text-emerald-800 dark:text-emerald-300">{t.downtimeSaved}</span>
-                <strong className="text-emerald-900 dark:text-emerald-200">
-                  ₹{(totalDowntimeSavedInr / 100000).toFixed(2)}L
-                </strong>
-                <div className="group relative flex items-center ml-0.5">
-                  <button
-                    type="button"
-                    aria-label={
-                      lang === 'mr'
-                        ? 'डाउनटाइम बचत म्हणजे काय?'
-                        : 'What is Downtime Saved?'
-                    }
-                    className="inline-flex h-4 w-4 items-center justify-center rounded-full text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200/70 dark:hover:bg-emerald-900/70 focus:outline-none cursor-help"
-                  >
-                    <Info className="h-3.5 w-3.5" />
-                  </button>
-                  <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-2 w-72 z-50 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-xl text-left">
-                    <p className="text-[11px] font-bold text-slate-900 dark:text-slate-100 mb-1">
-                      {lang === 'mr' ? 'डाउनटाइम बचत म्हणजे काय?' : 'What is Downtime Saved?'}
-                    </p>
-                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                      {lang === 'mr'
-                        ? 'बाहेरून पार्ट मागवण्याऐवजी स्थानिक पातळीवर त्वरित पार्ट मिळवल्यामुळे वाचलेला अंदाजित उत्पादन तोटा. प्रत्येक ऑर्डरमधील (प्रति तास डाउनटाइम खर्च × वाचलेले तास) याची बेरीज करून ही रक्कम मोजली जाते.'
-                        : 'Estimated factory production loss avoided by sourcing urgent spare parts locally instead of waiting for outstation delivery. Calculated as the sum of (downtime cost/hr × hours saved) across your orders.'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
               {/* Light / Dark Theme Toggle */}
               <button
                 type="button"
