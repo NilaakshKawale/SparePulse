@@ -35,7 +35,7 @@ interface DispatchAndInboxProps {
     codeType: 'pickup' | 'delivery',
     code: string
   ) => Promise<{ ok: boolean; error?: string }>;
-  onRespondPing: (id: string, confirmed: boolean) => void;
+  onRespondPing: (id: string, confirmed: boolean) => Promise<boolean> | boolean | void;
   chatRefreshSignal?: number;
 }
 
@@ -622,9 +622,11 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        onRespondPing(p.id, true);
-                        setActiveChatPingId(p.id);
+                      onClick={async () => {
+                        const ok = await onRespondPing(p.id, true);
+                        if (ok !== false) {
+                          setActiveChatPingId(p.id);
+                        }
                       }}
                       className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                     >

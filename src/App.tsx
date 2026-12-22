@@ -3,7 +3,9 @@ import {
   AlertCircle,
   BarChart3,
   CheckCircle2,
+  ChevronDown,
   IndianRupee,
+  Info,
   Languages,
   LogOut,
   Map as MapIcon,
@@ -14,6 +16,7 @@ import {
   Search,
   Sun,
   Truck,
+  UserCircle2,
   Wifi,
   WifiOff,
   Wrench,
@@ -84,6 +87,26 @@ export function App() {
   const [analytics, setAnalytics] = useState<ClusterAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [chatRefreshSignal, setChatRefreshSignal] = useState(0);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [accountMenuOpen]);
   const [dispatchTarget, setDispatchTarget] = useState<MatchResult | null>(null);
   const [toast, setToast] = useState<{
     title: string;
@@ -398,7 +421,7 @@ export function App() {
     }
   };
 
-  const handleRespondPing = async (id: string, confirmed: boolean) => {
+  const handleRespondPing = async (id: string, confirmed: boolean): Promise<boolean> => {
     try {
       const res = await api.respondPing(id, confirmed, lang);
       setPings((prev) => prev.map((p) => (p.id === res.ping.id ? res.ping : p)));
@@ -408,8 +431,10 @@ export function App() {
           prev.map((l) => (l.id === updatedListing.id ? updatedListing : l))
         );
       }
+      return true;
     } catch (err) {
       showError(err, 'Could not submit store reply');
+      return false;
     }
   };
 
@@ -569,62 +594,37 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="hidden lg:flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              {/* Downtime Saved Pill with hover "i" definition tooltip */}
+              <div className="relative hidden lg:flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs">
                 <IndianRupee className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
                 <span className="text-emerald-800 dark:text-emerald-300">{t.downtimeSaved}</span>
                 <strong className="text-emerald-900 dark:text-emerald-200">
                   ₹{(totalDowntimeSavedInr / 100000).toFixed(2)}L
                 </strong>
-              </div>
-
-              {/* Active user/tenant pill */}
-              <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs">
-                <span className="font-semibold text-slate-800 dark:text-slate-100 max-w-[140px] truncate">
-                  {currentUser.name}
-                </span>
-                <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                    currentUser.role === 'admin'
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
-                      : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300'
-                  }`}
-                >
-                  {currentUser.role === 'admin' ? t.auth.roleAdmin : t.auth.roleMember}
-                </span>
-              </div>
-
-              {/* Language Switcher: English / मराठी */}
-              <div
-                className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5"
-                role="group"
-                aria-label="Language selector"
-              >
-                <span className="px-2 text-slate-500 dark:text-slate-400 hidden sm:inline-flex items-center">
-                  <Languages className="h-3.5 w-3.5" />
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setLang('en')}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    lang === 'en'
-                      ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang('mr')}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    lang === 'mr'
-                      ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  मराठी
-                </button>
+                <div className="group relative flex items-center ml-0.5">
+                  <button
+                    type="button"
+                    aria-label={
+                      lang === 'mr'
+                        ? 'डाउनटाइम बचत म्हणजे काय?'
+                        : 'What is Downtime Saved?'
+                    }
+                    className="inline-flex h-4 w-4 items-center justify-center rounded-full text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200/70 dark:hover:bg-emerald-900/70 focus:outline-none cursor-help"
+                  >
+                    <Info className="h-3.5 w-3.5" />
+                  </button>
+                  <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-2 w-72 z-50 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-xl text-left">
+                    <p className="text-[11px] font-bold text-slate-900 dark:text-slate-100 mb-1">
+                      {lang === 'mr' ? 'डाउनटाइम बचत म्हणजे काय?' : 'What is Downtime Saved?'}
+                    </p>
+                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      {lang === 'mr'
+                        ? 'बाहेरून पार्ट मागवण्याऐवजी स्थानिक पातळीवर त्वरित पार्ट मिळवल्यामुळे वाचलेला अंदाजित उत्पादन तोटा. प्रत्येक ऑर्डरमधील (प्रति तास डाउनटाइम खर्च × वाचलेले तास) याची बेरीज करून ही रक्कम मोजली जाते.'
+                        : 'Estimated factory production loss avoided by sourcing urgent spare parts locally instead of waiting for outstation delivery. Calculated as the sum of (downtime cost/hr × hours saved) across your orders.'}
+                    </p>
+                  </div>
+                </div>
               </div>
 
               {/* Light / Dark Theme Toggle */}
@@ -660,15 +660,101 @@ export function App() {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={handleLogout}
-                title={t.signOut}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-700 dark:hover:text-red-300 hover:border-red-200 dark:hover:border-red-800 cursor-pointer"
+              {/* Language Switcher: English / मराठी (placed right next to account toggle) */}
+              <div
+                className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5"
+                role="group"
+                aria-label="Language selector"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t.signOut}</span>
-              </button>
+                <span className="px-2 text-slate-500 dark:text-slate-400 hidden sm:inline-flex items-center">
+                  <Languages className="h-3.5 w-3.5" />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLang('en')}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                    lang === 'en'
+                      ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang('mr')}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                    lang === 'mr'
+                      ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  मराठी
+                </button>
+              </div>
+
+              {/* Account Toggle Dropdown (extreme right, with Logout inside) */}
+              <div className="relative" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((prev) => !prev)}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                >
+                  <UserCircle2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <span className="font-semibold text-slate-800 dark:text-slate-100 max-w-[140px] truncate hidden sm:inline">
+                    {currentUser.name}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      currentUser.role === 'admin'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                        : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300'
+                    }`}
+                  >
+                    {currentUser.role === 'admin' ? t.auth.roleAdmin : t.auth.roleMember}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-slate-500 transition-transform ${
+                      accountMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-2 w-64 z-50 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 shadow-xl"
+                  >
+                    <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {currentUser.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {currentUser.email}
+                      </p>
+                      {currentUser.tenantName && (
+                        <p className="text-[11px] text-indigo-700 dark:text-indigo-300 font-medium truncate mt-1">
+                          {currentUser.tenantName}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        void handleLogout();
+                      }}
+                      className="mt-1 w-full flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/60 transition cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      {t.signOut}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
