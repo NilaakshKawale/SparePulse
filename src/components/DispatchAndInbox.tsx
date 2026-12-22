@@ -230,9 +230,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
             </p>
             {(() => {
               const matchedNode = nodes.find(
-                (n) =>
-                  n.id === (perspective === 'buyer' ? d.fromNodeId : undefined) ||
-                  n.name === (perspective === 'buyer' ? d.fromNodeName : d.buyerName)
+                (n) => n.name === (perspective === 'buyer' ? d.fromNodeName : d.buyerName)
               );
               if (!matchedNode) return null;
               return (
@@ -588,7 +586,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                       {t.askedPrefix} {p.nodeName} · {p.nodePhone}
                     </p>
                     {(() => {
-                      const matchedNode = nodes.find((n) => n.id === p.nodeId || n.name === p.nodeName);
+                      const matchedNode = nodes.find((n) => n.name === p.nodeName);
                       if (!matchedNode) return null;
                       return (
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -768,7 +766,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                               {roleIsSeller ? ' (You)' : ''}
                             </span>
                             {(() => {
-                              const matchedNode = nodes.find((n) => n.id === d.fromNodeId || n.name === d.fromNodeName);
+                              const matchedNode = nodes.find((n) => n.name === d.fromNodeName);
                               if (!matchedNode) return null;
                               return (
                                 <span className="block text-[11px] text-slate-500 dark:text-slate-400">
