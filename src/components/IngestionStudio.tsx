@@ -28,6 +28,7 @@ import type {
   SparePartListing,
 } from '../types/spare';
 import { parseMessyInventory } from '../utils/messyParser';
+import idleStockBg from '../assets/idle-stock-bg.jpg';
 
 interface IngestionStudioProps {
   lang: Language;
@@ -237,8 +238,18 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
+    <div className="relative z-0 space-y-5">
+      {/* Fixed blurred background overlay */}
+      <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none" aria-hidden="true">
+        <img
+          src={idleStockBg}
+          alt=""
+          className="h-full w-full object-cover scale-105 blur-md"
+        />
+        <div className="absolute inset-0 bg-white/70 dark:bg-slate-950/75" />
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-sm p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t.heading}</h2>
