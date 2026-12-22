@@ -859,6 +859,7 @@ export function App() {
               <DispatchAndInbox
                 lang={lang}
                 currentUser={currentUser}
+                nodes={nodes}
                 dispatches={dispatches}
                 pings={pings}
                 onAdvanceDispatch={handleAdvanceDispatch}

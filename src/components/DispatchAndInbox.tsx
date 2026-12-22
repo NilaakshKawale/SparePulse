@@ -21,12 +21,14 @@ import type {
   AuthUser,
   DispatchOrder,
   DispatchStatus,
+  IndustrialNode,
   StockPing,
 } from '../types/spare';
 
 interface DispatchAndInboxProps {
   lang: Language;
   currentUser: AuthUser;
+  nodes?: IndustrialNode[];
   dispatches: DispatchOrder[];
   pings: StockPing[];
   onAdvanceDispatch: (id: string) => void;
@@ -66,6 +68,7 @@ function formatEventTime(iso: string): string {
 export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
   lang,
   currentUser,
+  nodes = [],
   dispatches,
   pings,
   onAdvanceDispatch,
@@ -225,6 +228,20 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                 </>
               )}
             </p>
+            {(() => {
+              const matchedNode = nodes.find(
+                (n) =>
+                  n.id === (perspective === 'buyer' ? d.fromNodeId : undefined) ||
+                  n.name === (perspective === 'buyer' ? d.fromNodeName : d.buyerName)
+              );
+              if (!matchedNode) return null;
+              return (
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Owner: <span className="font-semibold text-slate-700 dark:text-slate-200">{matchedNode.contactPerson}</span> ·{' '}
+                  <span className="font-mono">{matchedNode.phone}</span>
+                </p>
+              );
+            })()}
           </div>
         </div>
 
@@ -570,6 +587,16 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                     <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                       {t.askedPrefix} {p.nodeName} · {p.nodePhone}
                     </p>
+                    {(() => {
+                      const matchedNode = nodes.find((n) => n.id === p.nodeId || n.name === p.nodeName);
+                      if (!matchedNode) return null;
+                      return (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          Owner: <span className="font-semibold text-slate-700 dark:text-slate-200">{matchedNode.contactPerson}</span> ·{' '}
+                          <span className="font-mono">{matchedNode.phone}</span>
+                        </p>
+                      );
+                    })()}
                   </div>
 
                   {p.status === 'pending_reply' && (
@@ -740,6 +767,15 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                               {d.fromNodeName}
                               {roleIsSeller ? ' (You)' : ''}
                             </span>
+                            {(() => {
+                              const matchedNode = nodes.find((n) => n.id === d.fromNodeId || n.name === d.fromNodeName);
+                              if (!matchedNode) return null;
+                              return (
+                                <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                                  Owner: {matchedNode.contactPerson} · {matchedNode.phone}
+                                </span>
+                              );
+                            })()}
                           </div>
                         </td>
 

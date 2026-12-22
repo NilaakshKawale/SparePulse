@@ -375,6 +375,10 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
                         </span>
                       )}
                     </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Owner: <span className="font-semibold text-slate-800 dark:text-slate-200">{m.node.contactPerson}</span> ·{' '}
+                      <span className="font-mono">{m.node.phone}</span>
+                    </p>
                   </div>
 
                   {/* Right: Speed, Quantity & Simple Actions */}
