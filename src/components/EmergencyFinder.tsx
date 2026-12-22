@@ -43,6 +43,81 @@ interface EmergencyFinderProps {
   pingedListingIds: Set<string>;
 }
 
+function PartCategoryThumbnail({ category }: { category: string }) {
+  const c = category.toLowerCase();
+  let bg = 'from-indigo-500/15 to-purple-500/15 border-indigo-200 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400';
+  let label = 'PART';
+  let icon = (
+    <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
+      <circle cx="32" cy="32" r="20" />
+      <circle cx="32" cy="32" r="8" />
+      <path d="M32 12v6M32 46v6M12 32h6M46 32h6" />
+    </svg>
+  );
+
+  if (c.includes('bearing')) {
+    bg = 'from-sky-500/15 to-indigo-500/15 border-sky-200 dark:border-sky-800/60 text-sky-600 dark:text-sky-400';
+    label = 'BEARING';
+    icon = (
+      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <circle cx="32" cy="32" r="22" />
+        <circle cx="32" cy="32" r="10" />
+        <circle cx="32" cy="16" r="2.5" fill="currentColor" />
+        <circle cx="32" cy="48" r="2.5" fill="currentColor" />
+        <circle cx="16" cy="32" r="2.5" fill="currentColor" />
+        <circle cx="48" cy="32" r="2.5" fill="currentColor" />
+      </svg>
+    );
+  } else if (c.includes('valve') || c.includes('pneumatic')) {
+    bg = 'from-emerald-500/15 to-teal-500/15 border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400';
+    label = 'VALVE';
+    icon = (
+      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <path d="M12 36h40M32 18v18M20 18h24" strokeLinecap="round" />
+        <circle cx="32" cy="36" r="7" />
+      </svg>
+    );
+  } else if (c.includes('sensor')) {
+    bg = 'from-purple-500/15 to-fuchsia-500/15 border-purple-200 dark:border-purple-800/60 text-purple-600 dark:text-purple-400';
+    label = 'SENSOR';
+    icon = (
+      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <rect x="20" y="20" width="24" height="24" rx="4" />
+        <circle cx="32" cy="32" r="4" fill="currentColor" />
+        <path d="M14 26c-3 4-3 8 0 12M50 26c3 4 3 8 0 12" strokeLinecap="round" />
+      </svg>
+    );
+  } else if (c.includes('belt') || c.includes('pulley')) {
+    bg = 'from-amber-500/15 to-orange-500/15 border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400';
+    label = 'BELT';
+    icon = (
+      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <circle cx="22" cy="32" r="10" />
+        <circle cx="44" cy="32" r="7" />
+        <path d="M22 22l22 3M22 42l22-3" />
+      </svg>
+    );
+  } else if (c.includes('electrical') || c.includes('switchgear')) {
+    bg = 'from-rose-500/15 to-orange-500/15 border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400';
+    label = 'ELEC';
+    icon = (
+      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <path d="M34 14L20 34h12l-2 16 14-20H32l2-16z" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  return (
+    <div
+      className={`flex flex-col items-center justify-center w-20 h-20 sm:w-24 sm:h-24 rounded-xl border bg-gradient-to-br ${bg} shrink-0 select-none`}
+      aria-hidden="true"
+    >
+      {icon}
+      <span className="mt-1 text-[9px] font-bold tracking-wider uppercase opacity-80">{label}</span>
+    </div>
+  );
+}
+
 export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
   lang,
   listings,
@@ -305,24 +380,45 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">{t.emptyDesc}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
-          {matches.map((m) => {
-            const src = translateDataSourceBadge(lang, m.listing.dataSource);
-            const isPinged = pingedListingIds.has(m.listing.id);
-            const reasonBadges = query.trim()
-              ? m.matchDetails && m.matchDetails.length > 0
-                ? m.matchDetails.slice(0, 2).map((d) => translateMatchDetail(lang, d))
-                : m.matchReasons.slice(0, 1).map((r) => translateMatchReason(lang, r))
-              : [];
+        <div className="space-y-6">
+          {Object.entries(
+            matches.reduce<Record<string, typeof matches>>((acc, m) => {
+              const cat = m.listing.category || 'Other';
+              if (!acc[cat]) acc[cat] = [];
+              acc[cat].push(m);
+              return acc;
+            }, {})
+          ).map(([category, categoryMatches]) => (
+            <div key={category} className="space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1.5">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  {category}
+                </h3>
+                <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  {categoryMatches.length}
+                </span>
+              </div>
 
-            return (
-              <div
-                key={m.listing.id}
+              <div className="grid grid-cols-1 gap-4">
+                {categoryMatches.map((m) => {
+                  const src = translateDataSourceBadge(lang, m.listing.dataSource);
+                  const isPinged = pingedListingIds.has(m.listing.id);
+                  const reasonBadges = query.trim()
+                    ? m.matchDetails && m.matchDetails.length > 0
+                      ? m.matchDetails.slice(0, 2).map((d) => translateMatchDetail(lang, d))
+                      : m.matchReasons.slice(0, 1).map((r) => translateMatchReason(lang, r))
+                    : [];
+
+                  return (
+                    <div
+                      key={m.listing.id}
                 className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 shadow-xs hover:border-indigo-300 dark:hover:border-indigo-600 hover:shadow-md transition"
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  {/* Left: Clear Part Info */}
-                  <div className="space-y-2 flex-1">
+                  {/* Left: Compact Part Thumbnail + Clear Part Info */}
+                  <div className="flex items-start gap-4 flex-1 min-w-0">
+                    <PartCategoryThumbnail category={m.listing.category} />
+                    <div className="space-y-2 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${src.badgeClass}`}
@@ -379,6 +475,7 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
                       Owner: <span className="font-semibold text-slate-800 dark:text-slate-200">{m.node.contactPerson}</span> ·{' '}
                       <span className="font-mono">{m.node.phone}</span>
                     </p>
+                    </div>
                   </div>
 
                   {/* Right: Speed, Quantity & Simple Actions */}
@@ -449,6 +546,9 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
               </div>
             );
           })}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
