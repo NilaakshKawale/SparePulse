@@ -244,9 +244,9 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         <img
           src={idleStockBg}
           alt=""
-          className="h-full w-full object-cover scale-105 blur-md"
+          className="h-full w-full object-cover scale-105 blur-[2px]"
         />
-        <div className="absolute inset-0 bg-white/70 dark:bg-slate-950/75" />
+        <div className="absolute inset-0 bg-purple-100/55 dark:bg-purple-950/65" />
       </div>
 
       <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-sm p-5 sm:p-6 shadow-xs space-y-4">
