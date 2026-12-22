@@ -536,13 +536,13 @@ export function App() {
       icon: <Truck className="h-4 w-4" />,
       badge: pendingPingsCount + activeDispatchCount,
     },
-    {
-      key: 'growth',
-      label: t.nav.growth,
-      icon: <MapIcon className="h-4 w-4" />,
-    },
     ...(currentUser.role === 'admin'
       ? [
+          {
+            key: 'growth' as TabKey,
+            label: t.nav.growth,
+            icon: <MapIcon className="h-4 w-4" />,
+          },
           {
             key: 'analytics' as TabKey,
             label: t.nav.analytics,
@@ -596,7 +596,7 @@ export function App() {
 
             <div className="flex flex-wrap items-center gap-2 ml-auto">
               {/* Downtime Saved Pill with hover "i" definition tooltip */}
-              <div className="relative hidden lg:flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs">
+              <div className="relative flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs">
                 <IndianRupee className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
                 <span className="text-emerald-800 dark:text-emerald-300">{t.downtimeSaved}</span>
                 <strong className="text-emerald-900 dark:text-emerald-200">
@@ -821,7 +821,11 @@ export function App() {
                 onPublishListings={handlePublishListings}
                 onViewMap={(nodeId) => {
                   if (nodeId) setFocusedNodeId(nodeId);
-                  setActiveTab('growth');
+                  if (currentUser.role === 'admin') {
+                    setActiveTab('growth');
+                  } else {
+                    setActiveTab('finder');
+                  }
                 }}
               />
             )}
@@ -839,7 +843,7 @@ export function App() {
               />
             )}
 
-            {activeTab === 'growth' && (
+            {activeTab === 'growth' && currentUser.role === 'admin' && (
               <ClusterMapGrowth
                 key={focusedNodeId || 'default-map'}
                 lang={lang}

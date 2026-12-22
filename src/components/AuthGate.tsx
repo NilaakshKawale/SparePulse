@@ -5,7 +5,6 @@ import {
   Database,
   Languages,
   Moon,
-  ShieldCheck,
   Sun,
   Wrench,
 } from 'lucide-react';
@@ -182,10 +181,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     ? t.auth.networkStats(stats.nodes, stats.listings, stats.orders)
                     : 'SQLite WAL · REST API · Live SSE Sync'}
                 </span>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl bg-slate-800/80 px-3 py-2.5">
-                <ShieldCheck className="h-4 w-4 text-indigo-400 shrink-0" />
-                <span>Tenant-isolated writes & atomic stock reservations</span>
               </div>
             </div>
           </div>

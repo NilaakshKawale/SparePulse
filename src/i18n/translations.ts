@@ -33,7 +33,7 @@ export const TRANSLATIONS = {
     auth: {
       title: 'Sign in to SparePulse Network',
       subtitle:
-        'Authenticated multi-tenant access with real-time inventory sync across factories, dealers, and repair shops.',
+        'Machine down? Find the exact spare part next door in minutes—live stock from nearby factories, dealers, and repair shops.',
       tabSignIn: 'Sign In',
       tabRegister: 'Register Factory / Shop',
       emailLabel: 'Work Email',
@@ -416,7 +416,7 @@ export const TRANSLATIONS = {
     auth: {
       title: 'SparePulse नेटवर्कमध्ये लॉग इन करा',
       subtitle:
-        'कारखाने, डीलर आणि दुरुस्ती दुकानांसाठी सुरक्षित मल्टी-टेनंट प्रवेश व रिअल-टाइम स्टॉक सिंक.',
+        'मशीन बंद आहे का? जवळच्या कारखाने, डीलर आणि दुरुस्ती दुकानांमधील अचूक स्पेअर पार्ट काही मिनिटांत शोधा आणि त्वरित मिळवा.',
       tabSignIn: 'लॉग इन',
       tabRegister: 'नवीन कारखाना / दुकान नोंदणी',
       emailLabel: 'ईमेल पत्ता',
