@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: sparepulse
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: SPAREPULSE_ADMIN_PASSWORD
+        value: admin1234
+      - key: SPAREPULSE_DEMO_PASSWORD
+        value: demo1234
