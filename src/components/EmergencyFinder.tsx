@@ -28,10 +28,6 @@ import type {
   SparePartListing,
 } from '../types/spare';
 import { matchSpareParts } from '../utils/fuzzyMatch';
-import valveImg from '../assets/parts/valve.jpg';
-import sensorImg from '../assets/parts/sensor.jpg';
-import beltImg from '../assets/parts/belt.jpg';
-import electricalImg from '../assets/parts/electrical.jpg';
 import {
   CLUSTER_ORIGINS,
   estimateEtaMinutes,
@@ -47,107 +43,6 @@ interface EmergencyFinderProps {
   pingedListingIds: Set<string>;
 }
 
-function PartCategoryThumbnail({
-  category,
-  customImageUrl,
-  onUploadImage,
-  onResetImage,
-}: {
-  category: string;
-  customImageUrl?: string;
-  onUploadImage: (dataUrl: string) => void;
-  onResetImage: () => void;
-}) {
-  const c = category.toLowerCase();
-  const aiImage = c.includes('valve') || c.includes('pneumatic')
-    ? valveImg
-    : c.includes('sensor')
-      ? sensorImg
-      : c.includes('belt') || c.includes('pulley')
-        ? beltImg
-        : c.includes('electrical') || c.includes('switchgear')
-          ? electricalImg
-          : null;
-
-  const displayImage = customImageUrl || aiImage;
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUploadImage(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  let bg = 'from-indigo-500/15 to-purple-500/15 border-indigo-200 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400';
-  let label = 'PART';
-  let icon = (
-    <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <circle cx="32" cy="32" r="20" />
-      <circle cx="32" cy="32" r="8" />
-      <path d="M32 12v6M32 46v6M12 32h6M46 32h6" />
-    </svg>
-  );
-
-  if (c.includes('bearing')) {
-    bg = 'from-sky-500/15 to-indigo-500/15 border-sky-200 dark:border-sky-800/60 text-sky-600 dark:text-sky-400';
-    label = 'BEARING';
-    icon = (
-      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
-        <circle cx="32" cy="32" r="22" />
-        <circle cx="32" cy="32" r="10" />
-        <circle cx="32" cy="16" r="2.5" fill="currentColor" />
-        <circle cx="32" cy="48" r="2.5" fill="currentColor" />
-        <circle cx="16" cy="32" r="2.5" fill="currentColor" />
-        <circle cx="48" cy="32" r="2.5" fill="currentColor" />
-      </svg>
-    );
-  }
-
-  return (
-    <div className="flex flex-col items-center gap-1 shrink-0">
-      {displayImage ? (
-        <img
-          src={displayImage}
-          alt={category}
-          className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-white shadow-xs"
-        />
-      ) : (
-        <div
-          className={`flex flex-col items-center justify-center w-20 h-20 sm:w-24 sm:h-24 rounded-xl border bg-gradient-to-br ${bg} select-none`}
-          aria-hidden="true"
-        >
-          {icon}
-          <span className="mt-1 text-[9px] font-bold tracking-wider uppercase opacity-80">{label}</span>
-        </div>
-      )}
-      <div className="flex items-center gap-1.5 text-[10px]">
-        <label className="cursor-pointer font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
-          {customImageUrl ? 'Change' : 'Upload'}
-          <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
-        </label>
-        {customImageUrl && (
-          <>
-            <span className="text-slate-300 dark:text-slate-600">·</span>
-            <button
-              type="button"
-              onClick={onResetImage}
-              className="font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-            >
-              AI
-            </button>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
   lang,
   listings,
@@ -156,40 +51,6 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
   onStartDispatch,
   pingedListingIds,
 }) => {
-  const [customImages, setCustomImages] = useState<Record<string, string>>(() => {
-    try {
-      const saved = localStorage.getItem('sparepulse_custom_part_images');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  const handleUploadPartImage = (listingId: string, dataUrl: string) => {
-    setCustomImages((prev) => {
-      const next = { ...prev, [listingId]: dataUrl };
-      try {
-        localStorage.setItem('sparepulse_custom_part_images', JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
-      }
-      return next;
-    });
-  };
-
-  const handleResetPartImage = (listingId: string) => {
-    setCustomImages((prev) => {
-      const next = { ...prev };
-      delete next[listingId];
-      try {
-        localStorage.setItem('sparepulse_custom_part_images', JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
-
   const t = TRANSLATIONS[lang].finder;
   const ta = TRANSLATIONS[lang].analyticsPage;
   const [query, setQuery] = useState('6205 bearing');
@@ -444,50 +305,24 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">{t.emptyDesc}</p>
         </div>
       ) : (
-        <div className="space-y-6">
-          {Object.entries(
-            matches.reduce<Record<string, typeof matches>>((acc, m) => {
-              const cat = m.listing.category || 'Other';
-              if (!acc[cat]) acc[cat] = [];
-              acc[cat].push(m);
-              return acc;
-            }, {})
-          ).map(([category, categoryMatches]) => (
-            <div key={category} className="space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1.5">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  {category}
-                </h3>
-                <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  {categoryMatches.length}
-                </span>
-              </div>
+        <div className="grid grid-cols-1 gap-4">
+          {matches.map((m) => {
+            const src = translateDataSourceBadge(lang, m.listing.dataSource);
+            const isPinged = pingedListingIds.has(m.listing.id);
+            const reasonBadges = query.trim()
+              ? m.matchDetails && m.matchDetails.length > 0
+                ? m.matchDetails.slice(0, 2).map((d) => translateMatchDetail(lang, d))
+                : m.matchReasons.slice(0, 1).map((r) => translateMatchReason(lang, r))
+              : [];
 
-              <div className="grid grid-cols-1 gap-4">
-                {categoryMatches.map((m) => {
-                  const src = translateDataSourceBadge(lang, m.listing.dataSource);
-                  const isPinged = pingedListingIds.has(m.listing.id);
-                  const reasonBadges = query.trim()
-                    ? m.matchDetails && m.matchDetails.length > 0
-                      ? m.matchDetails.slice(0, 2).map((d) => translateMatchDetail(lang, d))
-                      : m.matchReasons.slice(0, 1).map((r) => translateMatchReason(lang, r))
-                    : [];
-
-                  return (
-                    <div
-                      key={m.listing.id}
+            return (
+              <div
+                key={m.listing.id}
                 className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 shadow-xs hover:border-indigo-300 dark:hover:border-indigo-600 hover:shadow-md transition"
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  {/* Left: Compact Part Thumbnail + Clear Part Info */}
-                  <div className="flex items-start gap-4 flex-1 min-w-0">
-                    <PartCategoryThumbnail
-                      category={m.listing.category}
-                      customImageUrl={customImages[m.listing.id]}
-                      onUploadImage={(dataUrl) => handleUploadPartImage(m.listing.id, dataUrl)}
-                      onResetImage={() => handleResetPartImage(m.listing.id)}
-                    />
-                    <div className="space-y-2 flex-1 min-w-0">
+                  {/* Left: Clear Part Info */}
+                  <div className="space-y-2 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${src.badgeClass}`}
@@ -544,7 +379,6 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
                       Owner: <span className="font-semibold text-slate-800 dark:text-slate-200">{m.node.contactPerson}</span> ·{' '}
                       <span className="font-mono">{m.node.phone}</span>
                     </p>
-                    </div>
                   </div>
 
                   {/* Right: Speed, Quantity & Simple Actions */}
@@ -615,9 +449,6 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
               </div>
             );
           })}
-              </div>
-            </div>
-          ))}
         </div>
       )}
     </div>
