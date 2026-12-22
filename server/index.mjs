@@ -18,6 +18,7 @@ import {
   createDispatchOrder,
   createNode,
   createPing,
+  createPingMessage,
   DEMO_USERS,
   findNearbyNodes,
   getClusterAnalytics,
@@ -27,6 +28,7 @@ import {
   listDispatchesForUser,
   listListings,
   listNodes,
+  listPingMessages,
   listPingsForUser,
   mapUserRow,
   openDatabase,
@@ -418,9 +420,16 @@ export function createSparePulseServer(options = {}) {
         });
       }
 
-      // --- Cluster-wide Analytics Aggregations ---
+      // --- Cluster-wide Analytics Aggregations (Admin only) ---
       if (method === 'GET' && pathname === '/api/analytics') {
-        requireAuth(db, req);
+        const { user } = requireAuth(db, req);
+        if (user.role !== 'admin') {
+          throw new HttpError(
+            403,
+            'FORBIDDEN',
+            'Cluster Analytics is restricted to the main Cluster Admin account.'
+          );
+        }
         return sendJson(res, 200, getClusterAnalytics(db));
       }
 
@@ -518,6 +527,31 @@ export function createSparePulseServer(options = {}) {
         return sendJson(res, 200, {
           ping: result.ping,
           listing: result.listing,
+          seq: result.event.seq,
+        });
+      }
+
+      // --- E2EE Buyer <-> Seller Chat on Confirmed Availability Checks ---
+      const pingMessagesMatch = pathname.match(/^\/api\/pings\/([^/]+)\/messages$/);
+      if (method === 'GET' && pingMessagesMatch) {
+        const { user } = requireAuth(db, req);
+        const pingId = decodeURIComponent(pingMessagesMatch[1]);
+        const messages = listPingMessages(db, user, pingId);
+        return sendJson(res, 200, { pingId, messages });
+      }
+
+      if (method === 'POST' && pingMessagesMatch) {
+        const { user } = requireAuth(db, req);
+        const pingId = decodeURIComponent(pingMessagesMatch[1]);
+        const body = await readJsonBody(req);
+        const result = createPingMessage(db, user, pingId, {
+          ciphertext: body.ciphertext,
+          iv: body.iv,
+          alg: body.alg,
+        });
+        broadcastEvent(result.event);
+        return sendJson(res, 201, {
+          message: result.message,
           seq: result.event.seq,
         });
       }

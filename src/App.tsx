@@ -83,6 +83,7 @@ export function App() {
   const [dispatches, setDispatches] = useState<DispatchOrder[]>([]);
   const [analytics, setAnalytics] = useState<ClusterAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [chatRefreshSignal, setChatRefreshSignal] = useState(0);
   const [dispatchTarget, setDispatchTarget] = useState<MatchResult | null>(null);
   const [toast, setToast] = useState<{
     title: string;
@@ -108,12 +109,17 @@ export function App() {
     setPings([]);
     setDispatches([]);
     setAnalytics(null);
+    setActiveTab('finder');
     setSyncStatus('offline');
     setLoadingState(false);
     lastSeqRef.current = 0;
   }, []);
 
   const refreshAnalytics = useCallback(async () => {
+    if (currentUser?.role !== 'admin') {
+      setAnalytics(null);
+      return;
+    }
     setAnalyticsLoading(true);
     try {
       const data = await api.getAnalytics();
@@ -125,22 +131,24 @@ export function App() {
     } finally {
       setAnalyticsLoading(false);
     }
-  }, [clearSessionState]);
+  }, [clearSessionState, currentUser?.role]);
 
   const refreshState = useCallback(async () => {
     try {
+      const isAdminUser = currentUser?.role === 'admin';
       const [snapshot, analyticsData] = await Promise.all([
         api.getState(),
-        api.getAnalytics().catch(() => null),
+        isAdminUser ? api.getAnalytics().catch(() => null) : Promise.resolve(null),
       ]);
       applySnapshot(snapshot);
-      if (analyticsData) setAnalytics(analyticsData);
+      if (isAdminUser && analyticsData) setAnalytics(analyticsData);
+      if (!isAdminUser) setAnalytics(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         clearSessionState();
       }
     }
-  }, [applySnapshot, clearSessionState]);
+  }, [applySnapshot, clearSessionState, currentUser?.role]);
 
   useEffect(() => {
     try {
@@ -214,14 +222,18 @@ export function App() {
         if (!cancelled) setLoadingState(false);
       });
 
-    api
-      .getAnalytics()
-      .then((data) => {
-        if (!cancelled) setAnalytics(data);
-      })
-      .catch(() => {
-        // Non-fatal on initial load; user can refresh in Analytics tab
-      });
+    if (currentUser.role === 'admin') {
+      api
+        .getAnalytics()
+        .then((data) => {
+          if (!cancelled) setAnalytics(data);
+        })
+        .catch(() => {
+          // Non-fatal on initial load; user can refresh in Analytics tab
+        });
+    } else {
+      setAnalytics(null);
+    }
 
     const eventSource = new EventSource('/api/events', { withCredentials: true });
     eventSource.addEventListener('connected', () => {
@@ -229,6 +241,7 @@ export function App() {
     });
     eventSource.addEventListener('state_changed', () => {
       if (!cancelled) {
+        setChatRefreshSignal((prev) => prev + 1);
         void refreshState();
       }
     });
@@ -503,11 +516,15 @@ export function App() {
       label: t.nav.growth,
       icon: <MapIcon className="h-4 w-4" />,
     },
-    {
-      key: 'analytics',
-      label: t.nav.analytics,
-      icon: <BarChart3 className="h-4 w-4" />,
-    },
+    ...(currentUser.role === 'admin'
+      ? [
+          {
+            key: 'analytics' as TabKey,
+            label: t.nav.analytics,
+            icon: <BarChart3 className="h-4 w-4" />,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -732,6 +749,7 @@ export function App() {
                 onAdvanceDispatch={handleAdvanceDispatch}
                 onVerifyDispatchCode={handleVerifyDispatchCode}
                 onRespondPing={handleRespondPing}
+                chatRefreshSignal={chatRefreshSignal}
               />
             )}
 
@@ -745,7 +763,7 @@ export function App() {
               />
             )}
 
-            {activeTab === 'analytics' && (
+            {activeTab === 'analytics' && currentUser.role === 'admin' && (
               <ClusterAnalytics
                 lang={lang}
                 analytics={analytics}

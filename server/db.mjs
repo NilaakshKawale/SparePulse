@@ -162,6 +162,21 @@ function initSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_pings_supplier ON pings(supplier_tenant_id);
     CREATE INDEX IF NOT EXISTS idx_pings_requester ON pings(requester_tenant_id);
 
+    CREATE TABLE IF NOT EXISTS ping_messages (
+      id TEXT PRIMARY KEY,
+      ping_id TEXT NOT NULL REFERENCES pings(id) ON DELETE CASCADE,
+      sender_tenant_id TEXT REFERENCES tenants(id) ON DELETE SET NULL,
+      sender_user_id TEXT NOT NULL,
+      sender_role TEXT NOT NULL CHECK (sender_role IN ('buyer', 'seller')),
+      sender_name TEXT NOT NULL,
+      ciphertext TEXT NOT NULL,
+      iv TEXT NOT NULL,
+      alg TEXT NOT NULL DEFAULT 'AES-256-GCM',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ping_messages_ping ON ping_messages(ping_id);
+
     CREATE TABLE IF NOT EXISTS dispatches (
       id TEXT PRIMARY KEY,
       listing_id TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
@@ -780,6 +795,8 @@ export function mapPingRow(r) {
   const obj = {
     id: r.id,
     listingId: r.listing_id,
+    requesterTenantId: r.requester_tenant_id ?? null,
+    supplierTenantId: r.supplier_tenant_id,
     partName: r.part_name,
     sku: r.sku,
     nodeName: r.node_name,
@@ -793,6 +810,106 @@ export function mapPingRow(r) {
     obj.holdExpiresInMins = Number(r.hold_expires_in_mins);
   }
   return obj;
+}
+
+function mapPingMessageRow(r) {
+  return {
+    id: r.id,
+    pingId: r.ping_id,
+    senderTenantId: r.sender_tenant_id ?? null,
+    senderUserId: r.sender_user_id,
+    senderRole: r.sender_role,
+    senderName: r.sender_name,
+    ciphertext: r.ciphertext,
+    iv: r.iv,
+    alg: r.alg || 'AES-256-GCM',
+    createdAt: r.created_at,
+  };
+}
+
+function assertPingChatParticipant(db, user, pingId) {
+  const ping = db.prepare('SELECT * FROM pings WHERE id = ?').get(pingId);
+  if (!ping) {
+    throw new HttpError(404, 'NOT_FOUND', 'Availability check not found.');
+  }
+  if (ping.status !== 'confirmed_held') {
+    throw new HttpError(
+      400,
+      'CHAT_NOT_AVAILABLE',
+      'Encrypted chat opens only after the seller confirms availability ("I have it").'
+    );
+  }
+  if (user.role === 'admin') {
+    throw new HttpError(
+      403,
+      'E2EE_ADMIN_BLOCKED',
+      'This chat is end-to-end encrypted between the buyer and seller. Even the Cluster Admin cannot view or send messages.'
+    );
+  }
+  const isBuyer = Boolean(user.tenantId && ping.requester_tenant_id === user.tenantId);
+  const isSeller = Boolean(user.tenantId && ping.supplier_tenant_id === user.tenantId);
+  if (!isBuyer && !isSeller) {
+    throw new HttpError(
+      403,
+      'FORBIDDEN',
+      'Only the buyer and seller on this availability check can access this encrypted chat.'
+    );
+  }
+  return { ping, senderRole: isSeller ? 'seller' : 'buyer' };
+}
+
+export function listPingMessages(db, user, pingId) {
+  assertPingChatParticipant(db, user, pingId);
+  const rows = db
+    .prepare('SELECT * FROM ping_messages WHERE ping_id = ? ORDER BY rowid ASC')
+    .all(pingId);
+  return rows.map(mapPingMessageRow);
+}
+
+export function createPingMessage(db, user, pingId, { ciphertext, iv, alg = 'AES-256-GCM' }) {
+  return runInTransaction(db, () => {
+    const { ping, senderRole } = assertPingChatParticipant(db, user, pingId);
+    const cleanCipher = String(ciphertext || '').trim();
+    const cleanIv = String(iv || '').trim();
+    if (!cleanCipher || !cleanIv) {
+      throw new HttpError(400, 'BAD_REQUEST', 'Encrypted ciphertext and iv are required.');
+    }
+    if (cleanCipher.length > 16000 || cleanIv.length > 256) {
+      throw new HttpError(400, 'BAD_REQUEST', 'Encrypted payload exceeds allowed size.');
+    }
+    const id = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const createdAt = new Date().toISOString();
+    const safeAlg = alg === 'AES-256-GCM' ? 'AES-256-GCM' : 'AES-256-GCM';
+
+    db.prepare(`
+      INSERT INTO ping_messages (
+        id, ping_id, sender_tenant_id, sender_user_id, sender_role,
+        sender_name, ciphertext, iv, alg, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      pingId,
+      user.tenantId,
+      user.id,
+      senderRole,
+      user.name || user.tenantName || (senderRole === 'seller' ? 'Seller' : 'Buyer'),
+      cleanCipher,
+      cleanIv,
+      safeAlg,
+      createdAt
+    );
+
+    const row = db.prepare('SELECT * FROM ping_messages WHERE id = ?').get(id);
+    // Intentionally record NO message content in audit log
+    const event = recordEvent(
+      db,
+      'ping_message_sent',
+      pingId,
+      ping.supplier_tenant_id,
+      `Encrypted chat message sent on ${pingId}`
+    );
+    return { message: mapPingMessageRow(row), event };
+  });
 }
 
 function mapDispatchEventRow(r) {

@@ -4,6 +4,7 @@ import type {
   ClusterAnalytics,
   DeliveryMode,
   DispatchOrder,
+  EncryptedPingMessage,
   IndustrialNode,
   IndustrialZone,
   NodeType,
@@ -119,6 +120,23 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ listingId, requestedQty, lang }),
     }),
+
+  getPingMessages: (pingId: string) =>
+    request<{ pingId: string; messages: EncryptedPingMessage[] }>(
+      `/api/pings/${encodeURIComponent(pingId)}/messages`
+    ),
+
+  sendPingMessage: (
+    pingId: string,
+    payload: { ciphertext: string; iv: string; alg: 'AES-256-GCM' }
+  ) =>
+    request<{ message: EncryptedPingMessage; seq: number }>(
+      `/api/pings/${encodeURIComponent(pingId)}/messages`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
 
   respondPing: (id: string, confirmed: boolean, lang: 'en' | 'mr') =>
     request<{ ping: StockPing; listing: SparePartListing | null; seq: number }>(

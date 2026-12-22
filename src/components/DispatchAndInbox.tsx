@@ -7,6 +7,7 @@ import {
   History,
   KeyRound,
   Lock,
+  MessageSquareLock,
   PhoneCall,
   ShieldCheck,
   ShoppingBag,
@@ -15,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { TRANSLATIONS, type Language } from '../i18n/translations';
+import { PingChatModal } from './PingChatModal';
 import type {
   AuthUser,
   DispatchOrder,
@@ -34,6 +36,7 @@ interface DispatchAndInboxProps {
     code: string
   ) => Promise<{ ok: boolean; error?: string }>;
   onRespondPing: (id: string, confirmed: boolean) => void;
+  chatRefreshSignal?: number;
 }
 
 type HistoryFilter = 'all' | 'buyer' | 'seller' | 'completed' | 'active';
@@ -68,6 +71,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
   onAdvanceDispatch,
   onVerifyDispatchCode,
   onRespondPing,
+  chatRefreshSignal = 0,
 }) => {
   const t = TRANSLATIONS[lang].dispatchPage;
 
@@ -76,11 +80,16 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
   const [codeErrors, setCodeErrors] = useState<Record<string, string>>({});
   const [verifyingKey, setVerifyingKey] = useState<string | null>(null);
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
+  const [activeChatPingId, setActiveChatPingId] = useState<string | null>(null);
   const [expandedHistoryIds, setExpandedHistoryIds] = useState<Set<string>>(
     () => new Set()
   );
 
   const isAdmin = currentUser.role === 'admin';
+  const activeChatPing = useMemo(
+    () => (activeChatPingId ? pings.find((p) => p.id === activeChatPingId) || null : null),
+    [activeChatPingId, pings]
+  );
 
   const isBuyerOf = useCallback(
     (d: DispatchOrder): boolean =>
@@ -587,6 +596,25 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                   </div>
                 )}
 
+                {p.status === 'confirmed_held' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                      <Lock className="h-3 w-3" />
+                      {lang === 'mr'
+                        ? 'अॅडमिनसाठीही एनक्रिप्टेड चॅट उपलब्ध'
+                        : 'End-to-end encrypted chat (hidden from Admin)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveChatPingId(p.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                    >
+                      <MessageSquareLock className="h-3.5 w-3.5" />
+                      {lang === 'mr' ? 'एनक्रिप्टेड चॅट उघडा' : 'Open Encrypted Chat'}
+                    </button>
+                  </div>
+                )}
+
                 {p.status === 'pending_reply' && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <span className="text-xs text-slate-500 dark:text-slate-400 mr-auto">
@@ -594,7 +622,10 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onRespondPing(p.id, true)}
+                      onClick={() => {
+                        onRespondPing(p.id, true);
+                        setActiveChatPingId(p.id);
+                      }}
                       className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                     >
                       {t.yesHaveIt}
@@ -822,6 +853,16 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
           </div>
         )}
       </div>
+
+      {activeChatPing && (
+        <PingChatModal
+          ping={activeChatPing}
+          currentUser={currentUser}
+          lang={lang}
+          refreshSignal={chatRefreshSignal}
+          onClose={() => setActiveChatPingId(null)}
+        />
+      )}
     </div>
   );
 };

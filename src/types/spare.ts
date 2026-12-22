@@ -182,6 +182,8 @@ export type PingStatus =
 export interface StockPing {
   id: string;
   listingId: string;
+  requesterTenantId?: string | null;
+  supplierTenantId?: string;
   partName: string;
   sku: string;
   nodeName: string;
@@ -191,6 +193,24 @@ export interface StockPing {
   createdAt: string;
   replyNote?: string;
   holdExpiresInMins?: number;
+}
+
+export interface EncryptedPingMessage {
+  id: string;
+  pingId: string;
+  senderTenantId: string | null;
+  senderUserId: string;
+  senderRole: 'buyer' | 'seller';
+  senderName: string;
+  ciphertext: string;
+  iv: string;
+  alg: string;
+  createdAt: string;
+}
+
+export interface DecryptedPingMessage extends EncryptedPingMessage {
+  text: string;
+  decryptFailed?: boolean;
 }
 
 export type DispatchStatus =
