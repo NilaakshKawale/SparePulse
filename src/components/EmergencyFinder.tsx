@@ -28,6 +28,10 @@ import type {
   SparePartListing,
 } from '../types/spare';
 import { matchSpareParts } from '../utils/fuzzyMatch';
+import valveImg from '../assets/parts/valve.jpg';
+import sensorImg from '../assets/parts/sensor.jpg';
+import beltImg from '../assets/parts/belt.jpg';
+import electricalImg from '../assets/parts/electrical.jpg';
 import {
   CLUSTER_ORIGINS,
   estimateEtaMinutes,
@@ -43,8 +47,43 @@ interface EmergencyFinderProps {
   pingedListingIds: Set<string>;
 }
 
-function PartCategoryThumbnail({ category }: { category: string }) {
+function PartCategoryThumbnail({
+  category,
+  customImageUrl,
+  onUploadImage,
+  onResetImage,
+}: {
+  category: string;
+  customImageUrl?: string;
+  onUploadImage: (dataUrl: string) => void;
+  onResetImage: () => void;
+}) {
   const c = category.toLowerCase();
+  const aiImage = c.includes('valve') || c.includes('pneumatic')
+    ? valveImg
+    : c.includes('sensor')
+      ? sensorImg
+      : c.includes('belt') || c.includes('pulley')
+        ? beltImg
+        : c.includes('electrical') || c.includes('switchgear')
+          ? electricalImg
+          : null;
+
+  const displayImage = customImageUrl || aiImage;
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onUploadImage(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   let bg = 'from-indigo-500/15 to-purple-500/15 border-indigo-200 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400';
   let label = 'PART';
   let icon = (
@@ -68,52 +107,43 @@ function PartCategoryThumbnail({ category }: { category: string }) {
         <circle cx="48" cy="32" r="2.5" fill="currentColor" />
       </svg>
     );
-  } else if (c.includes('valve') || c.includes('pneumatic')) {
-    bg = 'from-emerald-500/15 to-teal-500/15 border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400';
-    label = 'VALVE';
-    icon = (
-      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
-        <path d="M12 36h40M32 18v18M20 18h24" strokeLinecap="round" />
-        <circle cx="32" cy="36" r="7" />
-      </svg>
-    );
-  } else if (c.includes('sensor')) {
-    bg = 'from-purple-500/15 to-fuchsia-500/15 border-purple-200 dark:border-purple-800/60 text-purple-600 dark:text-purple-400';
-    label = 'SENSOR';
-    icon = (
-      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
-        <rect x="20" y="20" width="24" height="24" rx="4" />
-        <circle cx="32" cy="32" r="4" fill="currentColor" />
-        <path d="M14 26c-3 4-3 8 0 12M50 26c3 4 3 8 0 12" strokeLinecap="round" />
-      </svg>
-    );
-  } else if (c.includes('belt') || c.includes('pulley')) {
-    bg = 'from-amber-500/15 to-orange-500/15 border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400';
-    label = 'BELT';
-    icon = (
-      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
-        <circle cx="22" cy="32" r="10" />
-        <circle cx="44" cy="32" r="7" />
-        <path d="M22 22l22 3M22 42l22-3" />
-      </svg>
-    );
-  } else if (c.includes('electrical') || c.includes('switchgear')) {
-    bg = 'from-rose-500/15 to-orange-500/15 border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400';
-    label = 'ELEC';
-    icon = (
-      <svg viewBox="0 0 64 64" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.5">
-        <path d="M34 14L20 34h12l-2 16 14-20H32l2-16z" strokeLinejoin="round" />
-      </svg>
-    );
   }
 
   return (
-    <div
-      className={`flex flex-col items-center justify-center w-20 h-20 sm:w-24 sm:h-24 rounded-xl border bg-gradient-to-br ${bg} shrink-0 select-none`}
-      aria-hidden="true"
-    >
-      {icon}
-      <span className="mt-1 text-[9px] font-bold tracking-wider uppercase opacity-80">{label}</span>
+    <div className="flex flex-col items-center gap-1 shrink-0">
+      {displayImage ? (
+        <img
+          src={displayImage}
+          alt={category}
+          className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-white shadow-xs"
+        />
+      ) : (
+        <div
+          className={`flex flex-col items-center justify-center w-20 h-20 sm:w-24 sm:h-24 rounded-xl border bg-gradient-to-br ${bg} select-none`}
+          aria-hidden="true"
+        >
+          {icon}
+          <span className="mt-1 text-[9px] font-bold tracking-wider uppercase opacity-80">{label}</span>
+        </div>
+      )}
+      <div className="flex items-center gap-1.5 text-[10px]">
+        <label className="cursor-pointer font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+          {customImageUrl ? 'Change' : 'Upload'}
+          <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+        </label>
+        {customImageUrl && (
+          <>
+            <span className="text-slate-300 dark:text-slate-600">·</span>
+            <button
+              type="button"
+              onClick={onResetImage}
+              className="font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            >
+              AI
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -126,6 +156,40 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
   onStartDispatch,
   pingedListingIds,
 }) => {
+  const [customImages, setCustomImages] = useState<Record<string, string>>(() => {
+    try {
+      const saved = localStorage.getItem('sparepulse_custom_part_images');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const handleUploadPartImage = (listingId: string, dataUrl: string) => {
+    setCustomImages((prev) => {
+      const next = { ...prev, [listingId]: dataUrl };
+      try {
+        localStorage.setItem('sparepulse_custom_part_images', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const handleResetPartImage = (listingId: string) => {
+    setCustomImages((prev) => {
+      const next = { ...prev };
+      delete next[listingId];
+      try {
+        localStorage.setItem('sparepulse_custom_part_images', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   const t = TRANSLATIONS[lang].finder;
   const ta = TRANSLATIONS[lang].analyticsPage;
   const [query, setQuery] = useState('6205 bearing');
@@ -417,7 +481,12 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   {/* Left: Compact Part Thumbnail + Clear Part Info */}
                   <div className="flex items-start gap-4 flex-1 min-w-0">
-                    <PartCategoryThumbnail category={m.listing.category} />
+                    <PartCategoryThumbnail
+                      category={m.listing.category}
+                      customImageUrl={customImages[m.listing.id]}
+                      onUploadImage={(dataUrl) => handleUploadPartImage(m.listing.id, dataUrl)}
+                      onResetImage={() => handleResetPartImage(m.listing.id)}
+                    />
                     <div className="space-y-2 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
