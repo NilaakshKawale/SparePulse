@@ -475,7 +475,127 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top 2-column grid: Pickups & Deliveries (Buyer / Seller) + Availability Checks */}
+      {/* Top 2-column diary tables: Completed Deliveries + In Progress / On the Way */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        {/* Left: Completed Deliveries Diary Table */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                {lang === 'mr' ? 'पूर्ण झालेल्या डिलिव्हरी (डायरी)' : 'Completed Deliveries Diary'}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'mr'
+                  ? 'खरेदीदार, विक्रेता आणि डिलिव्हर झालेल्या पार्ट्सची नोंद'
+                  : 'Complete ledger of spare parts delivered with Buyer & Seller details'}
+              </p>
+            </div>
+            <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/80 px-3 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              {dispatches.filter((d) => d.status === 'delivered_line_restarted').length}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-700/80">
+                <tr>
+                  <th className="px-3 py-2.5">Order / Part</th>
+                  <th className="px-3 py-2.5">Buyer</th>
+                  <th className="px-3 py-2.5">Seller</th>
+                  <th className="px-3 py-2.5 text-right">Saved</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {dispatches
+                  .filter((d) => d.status === 'delivered_line_restarted')
+                  .map((d) => {
+                    const savedInr = d.estimatedDowntimeCostPerHrInr * d.hoursSaved;
+                    return (
+                      <tr key={d.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td className="px-3 py-2.5">
+                          <div className="font-mono text-[10px] text-slate-400">{d.id} · {d.createdAt}</div>
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">
+                            {d.partName} <span className="text-slate-500">(×{d.quantity})</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
+                          {d.buyerName || 'Buyer Plant'}
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
+                          {d.fromNodeName}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                          ₹{savedInr.toLocaleString('en-IN')}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Right: In Progress / On the Way Diary Table */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Truck className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                {lang === 'mr' ? 'प्रगतीपथावर / ऑन द वे डिलिव्हरी' : 'In Progress / On the Way'}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'mr'
+                  ? 'सध्या सुरू असलेल्या ऑर्डर्स, खरेदीदार, विक्रेता आणि स्थिती'
+                  : 'Live active orders currently in progress or on the way'}
+              </p>
+            </div>
+            <span className="rounded-full bg-indigo-100 dark:bg-indigo-950/80 px-3 py-0.5 text-xs font-bold text-indigo-800 dark:text-indigo-300">
+              {dispatches.filter((d) => d.status !== 'delivered_line_restarted').length}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-700/80">
+                <tr>
+                  <th className="px-3 py-2.5">Order / Part</th>
+                  <th className="px-3 py-2.5">Buyer</th>
+                  <th className="px-3 py-2.5">Seller</th>
+                  <th className="px-3 py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {dispatches
+                  .filter((d) => d.status !== 'delivered_line_restarted')
+                  .map((d) => (
+                    <tr key={d.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="px-3 py-2.5">
+                        <div className="font-mono text-[10px] text-slate-400">{d.id} · {d.etaMinutes}m ETA</div>
+                        <div className="font-semibold text-slate-900 dark:text-slate-100">
+                          {d.partName} <span className="text-slate-500">(×{d.quantity})</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
+                        {d.buyerName || 'Buyer Plant'}
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
+                        {d.fromNodeName}
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/80 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                          {t.stageLabels[d.status]}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Original 2-column grid: Pickups & Deliveries (Buyer / Seller) + Availability Checks */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         {/* Left: Pickups & Deliveries split into Buyer & Seller */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-5">
