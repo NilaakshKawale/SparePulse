@@ -320,10 +320,12 @@ export function App() {
 
   const totalDowntimeSavedInr = useMemo(
     () =>
-      dispatches.reduce(
-        (sum, d) => sum + d.estimatedDowntimeCostPerHrInr * d.hoursSaved,
-        0
-      ),
+      dispatches
+        .filter((d) => d.status === 'delivered_line_restarted')
+        .reduce(
+          (sum, d) => sum + d.estimatedDowntimeCostPerHrInr * d.hoursSaved,
+          0
+        ),
     [dispatches]
   );
 
@@ -639,8 +641,13 @@ export function App() {
                     </p>
                     <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                       {lang === 'mr'
-                        ? 'बाहेरून पार्ट मागवण्याऐवजी स्थानिक पातळीवर त्वरित पार्ट मिळवल्यामुळे वाचलेला अंदाजित उत्पादन तोटा. प्रत्येक ऑर्डरमधील (प्रति तास डाउनटाइम खर्च × वाचलेले तास) याची बेरीज करून ही रक्कम मोजली जाते.'
-                        : 'Estimated factory production loss avoided by sourcing urgent spare parts locally instead of waiting for outstation delivery. Calculated as the sum of (downtime cost/hr × hours saved) across your orders.'}
+                        ? 'बाहेरून पार्ट मागवण्याऐवजी स्थानिक पातळीवर त्वरित पार्ट मिळवल्यामुळे वाचलेला अंदाजित उत्पादन तोटा. फक्त डिलिव्हर झालेल्या ऑर्डर्समधील (प्रति तास डाउनटाइम खर्च × वाचलेले तास) याची बेरीज करून ही रक्कम मोजली जाते.'
+                        : 'Estimated factory production loss avoided by sourcing urgent spare parts locally instead of waiting for outstation delivery. Calculated as the sum of (downtime cost/hr × hours saved) for delivered orders.'}
+                    </p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-300 font-medium">
+                      {lang === 'mr'
+                        ? 'उदाहरण: जर मशीन थांबण्याचा खर्च ₹35,000/तास असेल आणि स्थानिक पार्टमुळे 14 तास वाचले, तर ₹35,000 × 14 = ₹4.90L बचत होते.'
+                        : 'Example: If a stopped line costs ₹35,000/hr and local pickup saves 14 hrs, you save ₹35,000 × 14 = ₹4.90L.'}
                     </p>
                   </div>
                 </div>
