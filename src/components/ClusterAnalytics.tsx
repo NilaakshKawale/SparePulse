@@ -275,7 +275,7 @@ export const ClusterAnalytics: React.FC<ClusterAnalyticsProps> = ({
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">{t.branchesSub}</p>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-96 overflow-y-auto">
           <table className="w-full text-left text-xs sm:text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 text-xs uppercase border-b border-slate-200 dark:border-slate-700/80">
               <tr>
