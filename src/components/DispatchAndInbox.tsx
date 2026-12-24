@@ -584,7 +584,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/80 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                          {t.stageLabels[d.status]}
+                          {t.stages[d.status]}
                         </span>
                       </td>
                     </tr>
