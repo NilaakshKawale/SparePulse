@@ -79,6 +79,25 @@ export function App() {
   const [loadingState, setLoadingState] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabKey>('finder');
+
+  // Sync tab navigation with browser history so mobile Back returns to main dashboard
+  useEffect(() => {
+    window.history.replaceState({ tab: 'finder' }, '');
+    const handlePopState = (e: PopStateEvent) => {
+      const nextTab = (e.state?.tab as TabKey) || 'finder';
+      setActiveTab(nextTab);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleSelectTab = (tab: TabKey) => {
+    if (tab !== activeTab) {
+      window.history.pushState({ tab }, '');
+      setActiveTab(tab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
   const [nodes, setNodes] = useState<IndustrialNode[]>([]);
   const [focusedNodeId, setFocusedNodeId] = useState<string | undefined>(undefined);
   const [listings, setListings] = useState<SparePartListing[]>([]);
@@ -791,7 +810,7 @@ export function App() {
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => setActiveTab(item.key)}
+                  onClick={() => handleSelectTab(item.key)}
                   className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
                     active
                       ? 'bg-indigo-600 text-white shadow-xs'
