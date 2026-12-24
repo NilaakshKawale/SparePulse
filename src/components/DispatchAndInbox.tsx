@@ -495,46 +495,66 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
             </span>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-700/80">
-                <tr>
-                  <th className="px-3 py-2.5">Order / Part</th>
-                  <th className="px-3 py-2.5">Buyer</th>
-                  <th className="px-3 py-2.5">Seller</th>
-                  <th className="px-3 py-2.5">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {dispatches
-                  .filter((d) => d.status !== 'delivered_line_restarted')
-                  .map((d) => (
-                    <tr key={d.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className="px-3 py-2.5">
-                        <div className="font-mono text-[10px] text-slate-400">{d.id} · {d.etaMinutes}m ETA</div>
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">
-                          {d.partName} <span className="text-slate-500">(×{d.quantity})</span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
-                        {d.buyerName || 'Buyer Plant'}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
-                        {d.fromNodeName}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">
-                        <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/80 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                          {d.status === 'runner_dispatched'
-                            ? 'On the Way'
-                            : d.status === 'confirmed_on_shelf'
-                              ? 'Confirmed'
-                              : 'Requested'}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {dispatches
+              .filter((d) => d.status !== 'delivered_line_restarted')
+              .map((d) => {
+                const buyerNode = nodes.find((n) => n.name === d.buyerName);
+                const sellerNode = nodes.find((n) => n.name === d.fromNodeName);
+                return (
+                  <div
+                    key={d.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/60 p-4 space-y-2.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          {d.id} · {d.createdAt} · {d.deliveryMode} ({d.etaMinutes}m / {d.distanceKm} km)
                         </span>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                          {d.partName} <span className="text-slate-500 font-normal">(×{d.quantity})</span>
+                        </h3>
+                      </div>
+                      <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
+                        {d.status === 'runner_dispatched'
+                          ? 'On the Way'
+                          : d.status === 'confirmed_on_shelf'
+                            ? 'Confirmed'
+                            : 'Requested'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-200 dark:border-slate-700/70">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-400">Buyer</div>
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">{d.buyerName || 'Buyer Plant'}</div>
+                        {buyerNode && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {buyerNode.plot} · {buyerNode.contactPerson} ({buyerNode.phone})
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">Seller</div>
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">{d.fromNodeName}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {d.fromPlot}
+                          {sellerNode ? ` · ${sellerNode.contactPerson} (${sellerNode.phone})` : ''}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-700/70 text-[11px]">
+                      <span className="text-slate-600 dark:text-slate-300">
+                        Pickup: <strong className="font-mono">{d.gatePassOtp}</strong> ({d.pickupCodeVerified ? 'Verified' : 'Pending'}) · Delivery: <strong className="font-mono">{d.deliveryOtp}</strong> ({d.deliveryCodeVerified ? 'Verified' : 'Pending'})
+                      </span>
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                        Est. Loss Avoided: ₹{(d.estimatedDowntimeCostPerHrInr * d.hoursSaved).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
           </div>
         </div>
       ) : (
@@ -663,7 +683,8 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
         </div>
       )}
 
-      {/* Original 2-column grid: Pickups & Deliveries (Buyer / Seller) + Availability Checks */}
+      {/* Original 2-column grid: Pickups & Deliveries (Buyer / Seller) + Availability Checks (hidden for Admin) */}
+      {!isAdmin && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         {/* Left: Pickups & Deliveries split into Buyer & Seller */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-5">
@@ -859,6 +880,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Full-Width Delivery & Pickup History under the entire Orders & Replies section */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
