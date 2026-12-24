@@ -114,8 +114,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   return (
     <div className="relative min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4 sm:p-6 transition-colors">
-      {/* Top-right Language & Theme Controls */}
-      <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-20 flex items-center gap-2.5">
+      {/* Top-right Language & Theme Controls (flows above card on mobile, fixed top-right on desktop) */}
+      <div className="w-full max-w-4xl flex items-center justify-end gap-2.5 mb-3 lg:mb-0 lg:w-auto lg:fixed lg:top-6 lg:right-6 z-20">
         <div
           className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-md"
           role="group"
