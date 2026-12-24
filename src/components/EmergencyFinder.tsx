@@ -56,8 +56,8 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
   const [query, setQuery] = useState('6205 bearing');
   const [urgentMode, setUrgentMode] = useState(true);
   const [zoneFilter, setZoneFilter] = useState<'All' | IndustrialZone>('All');
-  const [typeFilter, setTypeFilter] = useState<'All' | NodeType>('All');
-  const [maxEta, setMaxEta] = useState<number>(60);
+  const [typeFilter, setTypeFilter] = useState<'All' | NodeType>('Factory Store');
+  const [maxEta, setMaxEta] = useState<number>(20);
   const [originId, setOriginId] = useState<string>(CLUSTER_ORIGINS[0].id);
   const [customGps, setCustomGps] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsNote, setGpsNote] = useState<string | null>(null);
@@ -111,12 +111,14 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
 
   const matches = useMemo(() => {
     const raw = matchSpareParts(query, listings, nodesById);
-    return raw.filter((m) => {
-      if (zoneFilter !== 'All' && m.node.zone !== zoneFilter) return false;
-      if (typeFilter !== 'All' && m.node.type !== typeFilter) return false;
-      if (m.node.etaMinutes > maxEta) return false;
-      return true;
-    });
+    return raw
+      .filter((m) => {
+        if (zoneFilter !== 'All' && m.node.zone !== zoneFilter) return false;
+        if (typeFilter !== 'All' && m.node.type !== typeFilter) return false;
+        if (m.node.etaMinutes > maxEta) return false;
+        return true;
+      })
+      .sort((a, b) => a.node.etaMinutes - b.node.etaMinutes || a.node.distanceKm - b.node.distanceKm);
   }, [query, listings, nodesById, zoneFilter, typeFilter, maxEta]);
 
   return (
@@ -139,7 +141,18 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
 
           <button
             type="button"
-            onClick={() => setUrgentMode((v) => !v)}
+            onClick={() => {
+              const next = !urgentMode;
+              setUrgentMode(next);
+              if (next) {
+                setZoneFilter('All');
+                setTypeFilter('Factory Store');
+                setMaxEta(20);
+              } else {
+                setTypeFilter('All');
+                setMaxEta(60);
+              }
+            }}
             className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold border transition cursor-pointer ${
               urgentMode
                 ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800 text-red-800 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/70'
