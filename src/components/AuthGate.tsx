@@ -194,7 +194,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 <span>
                   {stats
                     ? t.auth.networkStats(stats.nodes, stats.listings, stats.orders)
-                    : 'SQLite WAL · REST API · Live SSE Sync'}
+                    : lang === 'mr'
+                      ? 'लाइव्ह स्टॉक · त्वरित अपडेट्स · स्थानिक नेटवर्क'
+                      : 'Live Stock · Instant Updates · Local Network'}
                 </span>
               </div>
             </div>
