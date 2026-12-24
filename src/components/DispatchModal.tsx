@@ -41,9 +41,14 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
   const totalEta = match.node.etaMinutes + selectedModeMeta.etaOffset;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/70 px-5 py-4">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+    >
+      <div className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between shrink-0 border-b border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/70 px-5 py-4">
           <div className="flex items-center gap-2">
             <Truck className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{t.title}</h2>
@@ -57,7 +62,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto">
           <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/70 p-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
