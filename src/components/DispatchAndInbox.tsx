@@ -27,6 +27,7 @@ import type {
 
 interface DispatchAndInboxProps {
   lang: Language;
+  privacyMode?: boolean;
   currentUser: AuthUser;
   nodes?: IndustrialNode[];
   dispatches: DispatchOrder[];
@@ -67,6 +68,7 @@ function formatEventTime(iso: string): string {
 
 export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
   lang,
+  privacyMode = false,
   currentUser,
   nodes = [],
   dispatches,
@@ -218,13 +220,13 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               {perspective === 'buyer' ? (
                 <>
-                  {t.sellerPrefix} <strong>{d.fromNodeName}</strong> · {d.etaMinutes}{' '}
+                  {t.sellerPrefix} <strong>{privacyMode ? 'Factory XYZ' : d.fromNodeName}</strong> · {d.etaMinutes}{' '}
                   {t.minsAway}
                 </>
               ) : (
                 <>
                   {t.buyerPrefix}{' '}
-                  <strong>{d.buyerName || 'Buyer Plant'}</strong> · {d.deliveryMode}
+                  <strong>{privacyMode ? 'Factory XYZ' : (d.buyerName || 'Buyer Plant')}</strong> · {d.deliveryMode}
                 </>
               )}
             </p>
@@ -527,7 +529,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-200 dark:border-slate-700/70">
                       <div>
                         <div className="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-400">Buyer</div>
-                        <div className="font-semibold text-slate-800 dark:text-slate-200">{d.buyerName || 'Buyer Plant'}</div>
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">{privacyMode ? 'Factory XYZ' : (d.buyerName || 'Buyer Plant')}</div>
                         {buyerNode && (
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             {buyerNode.plot} · {buyerNode.contactPerson} ({buyerNode.phone})
@@ -536,7 +538,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                       </div>
                       <div>
                         <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">Seller</div>
-                        <div className="font-semibold text-slate-800 dark:text-slate-200">{d.fromNodeName}</div>
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">{privacyMode ? 'Factory XYZ' : d.fromNodeName}</div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {d.fromPlot}
                           {sellerNode ? ` · ${sellerNode.contactPerson} (${sellerNode.phone})` : ''}
@@ -603,10 +605,10 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                             </div>
                           </td>
                           <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
-                            {d.buyerName || 'Buyer Plant'}
+                            {privacyMode ? 'Factory XYZ' : (d.buyerName || 'Buyer Plant')}
                           </td>
                           <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
-                            {d.fromNodeName}
+                            {privacyMode ? 'Factory XYZ' : d.fromNodeName}
                           </td>
                           <td className="px-3 py-2.5 text-right font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                             ₹{savedInr.toLocaleString('en-IN')}
@@ -660,10 +662,10 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                           </div>
                         </td>
                         <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
-                          {d.buyerName || 'Buyer Plant'}
+                          {privacyMode ? 'Factory XYZ' : (d.buyerName || 'Buyer Plant')}
                         </td>
                         <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">
-                          {d.fromNodeName}
+                          {privacyMode ? 'Factory XYZ' : d.fromNodeName}
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap">
                           <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/80 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
@@ -962,7 +964,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                               {t.buyerTag}
                             </span>
                             <span className="text-xs text-slate-700 dark:text-slate-300">
-                              {d.buyerName || 'Buyer Plant'}
+                              {privacyMode ? 'Factory XYZ' : (d.buyerName || 'Buyer Plant')}
                               {roleIsBuyer ? ' (You)' : ''}
                             </span>
                           </div>
@@ -972,7 +974,7 @@ export const DispatchAndInbox: React.FC<DispatchAndInboxProps> = ({
                               {t.sellerTag}
                             </span>
                             <span className="text-xs text-slate-700 dark:text-slate-300">
-                              {d.fromNodeName}
+                              {privacyMode ? 'Factory XYZ' : d.fromNodeName}
                               {roleIsSeller ? ' (You)' : ''}
                             </span>
                             {(() => {

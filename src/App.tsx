@@ -613,9 +613,11 @@ export function App() {
         buyerTenantId: currentUser?.tenantId || null,
         buyerUserId: currentUser?.id || null,
         buyerName:
-          currentUser?.role === 'buyer'
-            ? `${currentUser.name} (${buyerFactory.trim()})`
-            : currentUser?.name || 'Buyer',
+          currentUser?.privacyMode
+            ? 'Factory XYZ'
+            : currentUser?.role === 'buyer'
+              ? `${currentUser.name} (${buyerFactory.trim()})`
+              : currentUser?.name || 'Buyer',
         supplierTenantId: item.node.id,
         partName: item.listing.partName,
         sku: item.listing.normalizedSku,
@@ -1091,6 +1093,7 @@ export function App() {
             {activeTab === 'dispatch' && (
               <DispatchAndInbox
                 lang={lang}
+                privacyMode={Boolean(currentUser.privacyMode)}
                 currentUser={currentUser}
                 nodes={nodes}
                 dispatches={dispatches}

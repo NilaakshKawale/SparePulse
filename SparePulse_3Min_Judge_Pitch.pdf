@@ -1,0 +1,54 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 1722 >>
+stream
+BT
+/F1 11 Tf
+50 780 Td
+16 TL
+(SPAREPULSE - 3-MINUTE JUDGE PITCH \\(JUNCTION 2027 | PS 02 | TWIST S3\\)) Tj T*
+(==================================================================) Tj T*
+() Tj T*
+([0:00 - 0:35] 1. THE HOOK & PROBLEM) Tj T*
+(- A Rs.300 bearing or sensor fails at 2 AM and stops an entire factory line.) Tj T*
+(- Every hour of downtime costs Rs.12,000 to Rs.50,000+.) Tj T*
+(- TWIST S3: The factory that has the part is your competitor.) Tj T*
+(  It will NOT reveal its stock or its name.) Tj T*
+() Tj T*
+([0:35 - 1:35] 2. OUR SOLUTION: SPAREPULSE) Tj T*
+(- Connects 7 factories & dealers \\(50+ live SKUs\\) across Hingna MIDC,) Tj T*
+(  MIHAN SEZ, and Butibori MIDC with competitor-safe privacy:) Tj T*
+(  1\\) Profile Privacy \\(ON/OFF\\): Masks factory name \\(XXXXXX\\) & email.) Tj T*
+(  2\\) Inventory Privacy \\(Show/Hide\\): Toggle parts Public or Hidden.) Tj T*
+(     Hidden parts never appear on the main search dashboard.) Tj T*
+(  3\\) Messy-Data & Fuzzy SKU Search: Matches 62O5 -> 62052RS.) Tj T*
+(  4\\) E2E Encrypted Chat: Hidden even from Cluster Admin.) Tj T*
+() Tj T*
+([1:35 - 2:30] 3. LIVE 50-SECOND DEMO FLOW) Tj T*
+(- Step 1 \\(No-Login Buyer\\): Enter just your Name -> Surf as Buyer.) Tj T*
+(- Step 2 \\(Cart + OTP\\): Add part to Cart -> enter Phone, Factory, Email) Tj T*
+(  -> Place Order -> Auto-generates 4-digit OTP in Pickups & Deliveries.) Tj T*
+(- Step 3 \\(Privacy Live\\): Turn Profile Privacy ON \\(XXXXXX\\) & Hide a part.) Tj T*
+() Tj T*
+([2:30 - 3:00] 4. IMPACT & CLOSING) Tj T*
+(- Cuts breakdown-to-restart time from days to under 30 minutes.) Tj T*
+(- Live: https://sparepulse2027.onrender.com/) Tj T*
+(- GitHub: https://github.com/NilaakshKawale/SparePulse) Tj T*
+ET
+endstream
+endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000002015 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+2085
+%%EOF
