@@ -40,6 +40,7 @@ interface EmergencyFinderProps {
   nodes: IndustrialNode[];
   onPingListing: (result: MatchResult) => void;
   onStartDispatch: (result: MatchResult) => void;
+  onAddToCart?: (listing: SparePartListing, node: IndustrialNode) => void;
   pingedListingIds: Set<string>;
 }
 
@@ -49,6 +50,7 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
   nodes,
   onPingListing,
   onStartDispatch,
+  onAddToCart,
   pingedListingIds,
 }) => {
   const t = TRANSLATIONS[lang].finder;
@@ -457,6 +459,15 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
                         <Truck className="h-4 w-4" />
                         {t.pickUpOrder}
                       </button>
+                      {onAddToCart && (
+                        <button
+                          type="button"
+                          onClick={() => onAddToCart(m.listing, m.node)}
+                          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition cursor-pointer"
+                        >
+                          + Cart
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

@@ -38,6 +38,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [buyerName, setBuyerName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [storeType, setStoreType] = useState<NodeType>('Factory Store');
   const [storeZone, setStoreZone] = useState<IndustrialZone>('Hingna MIDC');
@@ -423,6 +424,39 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   : t.auth.submitRegister}
             </button>
           </form>
+
+          <div className="mt-5 pt-5 border-t border-slate-200 dark:border-slate-800">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+              Quick Buyer Access (No Login)
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={buyerName}
+                onChange={(e) => setBuyerName(e.target.value)}
+                placeholder="Enter your name to browse parts..."
+                className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                type="button"
+                disabled={!buyerName.trim()}
+                onClick={() =>
+                  onAuthenticated({
+                    id: `buyer-${Date.now()}`,
+                    email: '',
+                    name: buyerName.trim(),
+                    role: 'buyer',
+                    tenantId: null,
+                    tenantName: null,
+                    privacyMode: false,
+                  })
+                }
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition cursor-pointer shrink-0"
+              >
+                Surf as Buyer
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -23,6 +23,7 @@ import {
   X,
   Eye,
   EyeOff,
+  ShoppingCart,
 } from 'lucide-react';
 import { api, ApiError } from './api/client';
 import { AuthGate } from './components/AuthGate';
@@ -109,6 +110,13 @@ export function App() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [chatRefreshSignal, setChatRefreshSignal] = useState(0);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [cart, setCart] = useState<
+    Array<{ listing: SparePartListing; node: IndustrialNode; qty: number }>
+  >([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [buyerPhone, setBuyerPhone] = useState('');
+  const [buyerFactory, setBuyerFactory] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState('');
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -535,6 +543,90 @@ export function App() {
     }
   };
 
+  const handleAddToCart = (listing: SparePartListing, node: IndustrialNode) => {
+    setCart((prev) => {
+      const existing = prev.find((c) => c.listing.id === listing.id);
+      if (existing) {
+        return prev.map((c) =>
+          c.listing.id === listing.id ? { ...c, qty: c.qty + 1 } : c
+        );
+      }
+      return [...prev, { listing, node, qty: 1 }];
+    });
+    setToast({
+      title: 'Added to Cart',
+      subtitle: `${listing.partName} (${node.name})`,
+    });
+  };
+
+  const handleCheckoutCart = () => {
+    if (cart.length === 0) return;
+    if (
+      currentUser?.role === 'buyer' &&
+      (!buyerPhone.trim() || !buyerFactory.trim() || !buyerEmail.trim())
+    ) {
+      showError(
+        new Error('Please fill Phone, Factory Name, and Email to complete your order.'),
+        'Missing Buyer Details'
+      );
+      return;
+    }
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const newOrders: DispatchOrder[] = cart.map((item, idx) => {
+      const otp = String(Math.floor(1000 + Math.random() * 9000));
+      const orderId = `disp-cart-${Date.now()}-${idx}`;
+      return {
+        id: orderId,
+        listingId: item.listing.id,
+        buyerTenantId: currentUser?.tenantId || null,
+        buyerUserId: currentUser?.id || null,
+        buyerName:
+          currentUser?.role === 'buyer'
+            ? `${currentUser.name} (${buyerFactory.trim()})`
+            : currentUser?.name || 'Buyer',
+        supplierTenantId: item.node.id,
+        partName: item.listing.partName,
+        sku: item.listing.normalizedSku,
+        fromNodeName: item.node.name,
+        fromPlot: item.node.plot,
+        distanceKm: item.node.distanceKm,
+        etaMinutes: item.node.etaMinutes || 20,
+        quantity: item.qty,
+        deliveryMode: 'Factory Runner (Own Bike)',
+        gatePassOtp: otp,
+        deliveryOtp: otp,
+        pickupCodeVerified: false,
+        deliveryCodeVerified: false,
+        status: 'runner_dispatched',
+        createdAt: nowIso,
+        estimatedDowntimeCostPerHrInr: 12000,
+        hoursSaved: 2,
+        history: [
+          {
+            id: `evt-${orderId}`,
+            dispatchId: orderId,
+            eventType: 'order_created',
+            actorRole: 'buyer',
+            actorName: currentUser?.name || 'Buyer',
+            note: `Order placed via Cart · Delivery OTP ${otp}`,
+            createdAt: nowIso,
+          },
+        ],
+      };
+    });
+
+    setDispatches((prev) => [...newOrders, ...prev]);
+    setCart([]);
+    setCartOpen(false);
+    setActiveTab('dispatch');
+    setToast({
+      title: 'Order Placed & Linked to Deliveries',
+      subtitle: `${newOrders.length} item(s) moved to Pickups & Deliveries with OTP.`,
+    });
+  };
+
   if (authChecking) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center transition-colors">
@@ -573,14 +665,18 @@ export function App() {
       label: t.nav.finder,
       icon: <Search className="h-4 w-4" />,
     },
-    {
-      key: 'ingest',
-      label: t.nav.ingest,
-      icon: <PlusCircle className="h-4 w-4" />,
-    },
+    ...(currentUser.role !== 'buyer'
+      ? [
+          {
+            key: 'ingest' as TabKey,
+            label: t.nav.ingest,
+            icon: <PlusCircle className="h-4 w-4" />,
+          },
+        ]
+      : []),
     {
       key: 'dispatch',
-      label: t.nav.dispatch,
+      label: currentUser.role === 'buyer' ? 'History & Deliveries' : t.nav.dispatch,
       icon: <Truck className="h-4 w-4" />,
       badge: pendingPingsCount + activeDispatchCount,
     },
@@ -770,6 +866,23 @@ export function App() {
                 </button>
               </div>
 
+                {/* Cart Button (for all non-admin accounts) */}
+                {currentUser.role !== 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => setCartOpen(true)}
+                    className="relative inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                  >
+                    <ShoppingCart className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                    <span className="hidden sm:inline">Cart</span>
+                    {cart.length > 0 && (
+                      <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {cart.reduce((sum, c) => sum + c.qty, 0)}
+                      </span>
+                    )}
+                  </button>
+                )}
+
               {/* Account Toggle Dropdown (extreme right, with Logout inside) */}
               <div className="relative" ref={accountMenuRef}>
                 <button
@@ -815,7 +928,7 @@ export function App() {
                       </p>
                       {currentUser.tenantName && (
                         <p className="text-[11px] text-indigo-700 dark:text-indigo-300 font-medium truncate mt-1">
-                          {currentUser.privacyMode ? '••••••••••••' : currentUser.tenantName}
+                          {currentUser.privacyMode ? 'XXXXXX' : currentUser.tenantName}
                         </p>
                       )}
                     </div>
@@ -913,6 +1026,7 @@ export function App() {
                 nodes={nodes}
                 onPingListing={handlePingListing}
                 onStartDispatch={(result) => setDispatchTarget(result)}
+                onAddToCart={currentUser.role !== 'admin' ? handleAddToCart : undefined}
                 pingedListingIds={pingedListingIds}
               />
             )}
@@ -980,6 +1094,101 @@ export function App() {
         onClose={() => setDispatchTarget(null)}
         onConfirmDispatch={handleConfirmDispatch}
       />
+
+      {/* Cart Modal */}
+      {cartOpen && currentUser.role !== 'admin' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Your Spare Parts Cart ({cart.reduce((s, c) => s + c.qty, 0)})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCartOpen(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {cart.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                Your cart is empty. Add parts from Find a Part.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-3 max-h-60 overflow-y-auto">
+                {cart.map((item) => (
+                  <div
+                    key={item.listing.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {item.listing.partName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {item.node.name} · Qty: {item.qty}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCart((prev) => prev.filter((c) => c.listing.id !== item.listing.id))
+                      }
+                      className="text-[11px] font-semibold text-red-600 hover:text-red-700 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {cart.length > 0 && currentUser.role === 'buyer' && (
+              <div className="mt-4 space-y-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Buyer Checkout Details
+                </p>
+                <input
+                  type="text"
+                  value={buyerFactory}
+                  onChange={(e) => setBuyerFactory(e.target.value)}
+                  placeholder="Factory / Company Name *"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+                <input
+                  type="tel"
+                  value={buyerPhone}
+                  onChange={(e) => setBuyerPhone(e.target.value)}
+                  placeholder="Phone Number *"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+                <input
+                  type="email"
+                  value={buyerEmail}
+                  onChange={(e) => setBuyerEmail(e.target.value)}
+                  placeholder="Email Address *"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+            )}
+
+            {cart.length > 0 && (
+              <button
+                type="button"
+                onClick={handleCheckoutCart}
+                className="mt-4 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 transition cursor-pointer"
+              >
+                Place Order & Get Delivery OTP
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Toast Notification */}
       {toast && (

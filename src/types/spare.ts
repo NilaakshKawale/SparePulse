@@ -156,7 +156,7 @@ export interface MatchResult {
   compositeScore: number;
 }
 
-export type UserRole = 'admin' | 'member';
+export type UserRole = 'admin' | 'member' | 'buyer';
 
 export interface AuthUser {
   id: string;

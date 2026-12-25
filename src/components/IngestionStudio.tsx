@@ -424,7 +424,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               </div>
             ) : (
               <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
-                {currentUser.tenantName || selectedNodeId}
+                {currentUser.privacyMode ? 'XXXXXX' : (currentUser.tenantName || selectedNodeId)}
               </span>
             )}
           </div>
