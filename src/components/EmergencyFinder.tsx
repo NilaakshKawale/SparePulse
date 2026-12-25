@@ -110,7 +110,8 @@ export const EmergencyFinder: React.FC<EmergencyFinderProps> = ({
   }, [nodes, originId, customGps, activeOrigin]);
 
   const matches = useMemo(() => {
-    const raw = matchSpareParts(query, listings, nodesById);
+    const visibleListings = listings.filter((l) => !l.isHidden);
+    const raw = matchSpareParts(query, visibleListings, nodesById);
     return raw
       .filter((m) => {
         if (zoneFilter !== 'All' && m.node.zone !== zoneFilter) return false;

@@ -105,6 +105,7 @@ function initSchema(db) {
       name TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
       tenant_id TEXT REFERENCES tenants(id) ON DELETE SET NULL,
+      privacy_mode INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
 
@@ -134,6 +135,7 @@ function initSchema(db) {
       last_updated_label TEXT NOT NULL,
       hours_since_confirmed REAL NOT NULL DEFAULT 0,
       notes TEXT,
+      is_hidden INTEGER NOT NULL DEFAULT 0,
       version INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -141,6 +143,20 @@ function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_listings_tenant ON listings(tenant_id);
     CREATE INDEX IF NOT EXISTS idx_listings_sku ON listings(normalized_sku);
+  `);
+
+  try {
+    db.exec('ALTER TABLE users ADD COLUMN privacy_mode INTEGER NOT NULL DEFAULT 0');
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec('ALTER TABLE listings ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0');
+  } catch {
+    // Column already exists
+  }
+
+  db.exec(`
 
     CREATE TABLE IF NOT EXISTS pings (
       id TEXT PRIMARY KEY,
@@ -781,6 +797,7 @@ export function mapListingRow(r) {
     dataSource: r.data_source,
     lastUpdatedLabel: r.last_updated_label,
     hoursSinceConfirmed: Number(r.hours_since_confirmed),
+    isHidden: Boolean(r.is_hidden),
     version: Number(r.version),
   };
   if (r.raw_sku) obj.rawSku = r.raw_sku;
@@ -1378,15 +1395,17 @@ export function updateListingWithVersionCheck(db, user, listingId, patch) {
       patch.priceInr !== undefined ? (patch.priceInr === null ? null : Number(patch.priceInr)) : existing.price_inr;
     const nextCondition = patch.condition ?? existing.condition;
     const nextBin = patch.binLocation !== undefined ? patch.binLocation : existing.bin_location;
+    const nextHidden =
+      patch.isHidden !== undefined ? (patch.isHidden ? 1 : 0) : existing.is_hidden;
     const nowIso = new Date().toISOString();
 
     db.prepare(`
       UPDATE listings
-      SET quantity = ?, price_inr = ?, condition = ?, bin_location = ?,
+      SET quantity = ?, price_inr = ?, condition = ?, bin_location = ?, is_hidden = ?,
           last_updated_label = 'Updated just now', hours_since_confirmed = 0,
           version = version + 1, updated_at = ?
       WHERE id = ?
-    `).run(nextQty, nextPrice, nextCondition, nextBin, nowIso, listingId);
+    `).run(nextQty, nextPrice, nextCondition, nextBin, nextHidden, nowIso, listingId);
 
     const updated = db.prepare('SELECT * FROM listings WHERE id = ?').get(listingId);
     const event = recordEvent(
@@ -1398,6 +1417,12 @@ export function updateListingWithVersionCheck(db, user, listingId, patch) {
     );
     return { listing: mapListingRow(updated), event };
   });
+}
+
+export function updateUserPrivacyMode(db, userId, privacyMode) {
+  const nextVal = privacyMode ? 1 : 0;
+  db.prepare('UPDATE users SET privacy_mode = ? WHERE id = ?').run(nextVal, userId);
+  return { privacyMode: Boolean(nextVal) };
 }
 
 export function createPing(db, user, { listingId, requestedQty = 1, lang = 'en' }) {

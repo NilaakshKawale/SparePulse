@@ -35,6 +35,7 @@ import {
   resetDatabaseToSeed,
   respondToPing,
   updateListingWithVersionCheck,
+  updateUserPrivacyMode,
   verifyDispatchCode,
 } from './db.mjs';
 
@@ -371,7 +372,17 @@ export function createSparePulseServer(options = {}) {
 
       if (method === 'GET' && pathname === '/api/auth/me') {
         const { user } = requireAuth(db, req);
-        return sendJson(res, 200, { user });
+        const row = db.prepare('SELECT privacy_mode FROM users WHERE id = ?').get(user.id);
+        return sendJson(res, 200, {
+          user: { ...user, privacyMode: Boolean(row?.privacy_mode) },
+        });
+      }
+
+      if (method === 'PATCH' && pathname === '/api/auth/privacy') {
+        const { user } = requireAuth(db, req);
+        const body = await readJsonBody(req);
+        const result = updateUserPrivacyMode(db, user.id, Boolean(body.privacyMode));
+        return sendJson(res, 200, result);
       }
 
       // --- Real-time SSE Synchronization ---

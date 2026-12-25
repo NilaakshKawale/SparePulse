@@ -117,6 +117,7 @@ export interface SparePartListing {
   condition: 'New Sealed' | 'Surplus Unused' | 'Tested Working' | 'Unverified';
   binLocation?: string;
   priceInr?: number;
+  isHidden?: boolean;
   dataSource: DataSourceType;
   lastUpdatedLabel: string;
   /** Hours since last confirmed */
@@ -164,6 +165,7 @@ export interface AuthUser {
   role: UserRole;
   tenantId: string | null;
   tenantName?: string | null;
+  privacyMode?: boolean;
 }
 
 export interface ApiStateSnapshot {

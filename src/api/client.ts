@@ -193,6 +193,7 @@ export const api = {
       priceInr?: number | null;
       condition?: SparePartListing['condition'];
       binLocation?: string;
+      isHidden?: boolean;
       expectedVersion?: number;
     }
   ) =>
@@ -203,6 +204,12 @@ export const api = {
         body: JSON.stringify(patch),
       }
     ),
+
+  updatePrivacyMode: (privacyMode: boolean) =>
+    request<{ privacyMode: boolean }>('/api/auth/privacy', {
+      method: 'PATCH',
+      body: JSON.stringify({ privacyMode }),
+    }),
 
   resetDemo: () =>
     request<{ state: ApiStateSnapshot; seq: number }>('/api/admin/reset', {

@@ -118,6 +118,8 @@ interface IngestionStudioProps {
   lang: Language;
   currentUser: AuthUser;
   nodes: IndustrialNode[];
+  listings: SparePartListing[];
+  onTogglePartVisibility: (listing: SparePartListing) => void;
   onPublishListings: (newListings: SparePartListing[], newNode?: IndustrialNode) => void;
   onViewMap: (nodeId?: string) => void;
 }
@@ -171,6 +173,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   lang,
   currentUser,
   nodes,
+  listings,
+  onTogglePartVisibility,
   onPublishListings,
   onViewMap,
 }) => {
@@ -779,6 +783,50 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               })}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Inventory Privacy: Show / Hide Spare Parts */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Inventory Privacy (Show / Hide Parts)
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Hidden parts will not appear on the main Find a Part search dashboard.
+            </p>
+          </div>
+        </div>
+        <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto">
+          {listings
+            .filter((item) => isAdmin || item.nodeId === currentUser.tenantId)
+            .map((item) => (
+              <div
+                key={item.id}
+                className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {item.partName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    SKU: {item.normalizedSku} · Qty: {item.quantity} {item.unit}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onTogglePartVisibility(item)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                    item.isHidden
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/80'
+                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900/80'
+                  }`}
+                >
+                  {item.isHidden ? 'Hidden (Click to Show)' : 'Public (Click to Hide)'}
+                </button>
+              </div>
+            ))}
         </div>
       </div>
     </div>
