@@ -211,6 +211,27 @@ export const api = {
       body: JSON.stringify({ privacyMode }),
     }),
 
+  getPublicCatalog: () =>
+    request<{ nodes: IndustrialNode[]; listings: SparePartListing[] }>('/api/public/catalog'),
+
+  saveBuyerLead: (lead: { name: string; phone: string; factoryName: string; email: string }) =>
+    request<{ lead: { id: string } }>('/api/public/buyer-lead', {
+      method: 'POST',
+      body: JSON.stringify(lead),
+    }),
+
+  getBuyerLeads: () =>
+    request<{
+      leads: Array<{
+        id: string;
+        name: string;
+        phone: string;
+        factoryName: string;
+        email: string;
+        createdAt: string;
+      }>;
+    }>('/api/admin/buyer-leads'),
+
   resetDemo: () =>
     request<{ state: ApiStateSnapshot; seq: number }>('/api/admin/reset', {
       method: 'POST',

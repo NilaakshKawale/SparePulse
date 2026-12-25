@@ -251,6 +251,36 @@ export function App() {
 
     let cancelled = false;
 
+    if (currentUser.role === 'buyer') {
+      api
+        .getPublicCatalog()
+        .then((catalog) => {
+          if (!cancelled) {
+            applySnapshot({
+              nodes: catalog.nodes,
+              listings: catalog.listings,
+              pings: [],
+              dispatches: [],
+              lastSeq: 0,
+            });
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setToast({
+              title: t.sync.errorTitle,
+              subtitle:
+                err instanceof Error ? err.message : 'Unable to load inventory from backend.',
+              variant: 'error',
+            });
+            setLoadingState(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     api
       .getState()
       .then((snapshot) => {
@@ -618,6 +648,14 @@ export function App() {
     });
 
     setDispatches((prev) => [...newOrders, ...prev]);
+    if (currentUser?.role === 'buyer') {
+      void api.saveBuyerLead({
+        name: currentUser.name,
+        phone: buyerPhone.trim(),
+        factoryName: buyerFactory.trim(),
+        email: buyerEmail.trim(),
+      });
+    }
     setCart([]);
     setCartOpen(false);
     setActiveTab('dispatch');

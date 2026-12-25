@@ -157,6 +157,17 @@ function initSchema(db) {
   }
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS guest_buyers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      phone TEXT,
+      factory_name TEXT,
+      email TEXT,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  db.exec(`
 
     CREATE TABLE IF NOT EXISTS pings (
       id TEXT PRIMARY KEY,
@@ -1423,6 +1434,23 @@ export function updateUserPrivacyMode(db, userId, privacyMode) {
   const nextVal = privacyMode ? 1 : 0;
   db.prepare('UPDATE users SET privacy_mode = ? WHERE id = ?').run(nextVal, userId);
   return { privacyMode: Boolean(nextVal) };
+}
+
+export function saveGuestBuyerLead(db, { name, phone, factoryName, email }) {
+  const id = `gb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    'INSERT INTO guest_buyers (id, name, phone, factory_name, email, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(id, name || 'Guest Buyer', phone || '', factoryName || '', email || '', createdAt);
+  return { id, name, phone, factoryName, email, createdAt };
+}
+
+export function listGuestBuyerLeads(db) {
+  return db
+    .prepare(
+      'SELECT id, name, phone, factory_name AS factoryName, email, created_at AS createdAt FROM guest_buyers ORDER BY created_at DESC LIMIT 100'
+    )
+    .all();
 }
 
 export function createPing(db, user, { listingId, requestedQty = 1, lang = 'en' }) {

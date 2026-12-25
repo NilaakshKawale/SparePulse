@@ -36,6 +36,8 @@ import {
   respondToPing,
   updateListingWithVersionCheck,
   updateUserPrivacyMode,
+  saveGuestBuyerLead,
+  listGuestBuyerLeads,
   verifyDispatchCode,
 } from './db.mjs';
 
@@ -376,6 +378,32 @@ export function createSparePulseServer(options = {}) {
         return sendJson(res, 200, {
           user: { ...user, privacyMode: Boolean(row?.privacy_mode) },
         });
+      }
+
+      if (method === 'GET' && pathname === '/api/public/catalog') {
+        return sendJson(res, 200, {
+          nodes: listNodes(db),
+          listings: listListings(db, {}),
+        });
+      }
+
+      if (method === 'POST' && pathname === '/api/public/buyer-lead') {
+        const body = await readJsonBody(req);
+        const lead = saveGuestBuyerLead(db, {
+          name: body.name,
+          phone: body.phone,
+          factoryName: body.factoryName,
+          email: body.email,
+        });
+        return sendJson(res, 201, { lead });
+      }
+
+      if (method === 'GET' && pathname === '/api/admin/buyer-leads') {
+        const { user } = requireAuth(db, req);
+        if (user.role !== 'admin') {
+          throw new HttpError(403, 'FORBIDDEN', 'Admin access required.');
+        }
+        return sendJson(res, 200, { leads: listGuestBuyerLeads(db) });
       }
 
       if (method === 'PATCH' && pathname === '/api/auth/privacy') {

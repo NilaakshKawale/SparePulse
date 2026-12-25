@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { api } from '../api/client';
 import {
   Activity,
   BarChart3,
@@ -40,6 +41,25 @@ export const ClusterAnalytics: React.FC<ClusterAnalyticsProps> = ({
   onRefresh,
 }) => {
   const t = TRANSLATIONS[lang].analyticsPage;
+  const [buyerLeads, setBuyerLeads] = useState<
+    Array<{
+      id: string;
+      name: string;
+      phone: string;
+      factoryName: string;
+      email: string;
+      createdAt: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    api
+      .getBuyerLeads()
+      .then((res) => setBuyerLeads(res.leads))
+      .catch(() => {
+        // Ignore if not admin or offline
+      });
+  }, []);
 
   if (loading && !analytics) {
     return (
@@ -323,6 +343,60 @@ export const ClusterAnalytics: React.FC<ClusterAnalyticsProps> = ({
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Guest Buyers & Checkout Leads */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Guest Buyers &amp; Checkout Leads ({buyerLeads.length})
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Details entered by name-only buyers during Cart checkout.
+            </p>
+          </div>
+        </div>
+        {buyerLeads.length === 0 ? (
+          <p className="px-4 py-6 text-xs text-slate-500 dark:text-slate-400 text-center">
+            No guest buyer checkouts recorded yet.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-700/80">
+                <tr>
+                  <th className="px-4 py-2.5">Buyer Name</th>
+                  <th className="px-4 py-2.5">Factory Name</th>
+                  <th className="px-4 py-2.5">Phone</th>
+                  <th className="px-4 py-2.5">Email</th>
+                  <th className="px-4 py-2.5">Time</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {buyerLeads.map((lead) => (
+                  <tr key={lead.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                    <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-slate-100">
+                      {lead.name}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300">
+                      {lead.factoryName || '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300">
+                      {lead.phone || '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600 dark:text-slate-400">
+                      {lead.email || '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">
+                      {new Date(lead.createdAt).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
